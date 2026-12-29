@@ -1,0 +1,35 @@
+name: sync-original-assets
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-original-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p /tmp/dl
+          curl -fsSL -o /tmp/dl/index.html "https://aka.doubaocdn.com/s/mZRj36FgG9"
+          curl -fsSL -o /tmp/dl/README.md "https://aka.doubaocdn.com/s/VjxLndWX1v"
+          curl -fsSL -o /tmp/dl/preview.png "https://aka.doubaocdn.com/s/codq2M05Jm"
+          sha256sum /tmp/dl/index.html /tmp/dl/README.md /tmp/dl/preview.png
+          git clone -q "https://x-access-token:${TOKEN}@github.com/dream07218/super-mario-classic.git" repo
+          cd repo
+          git config user.name "dream07218"
+          git config user.email "dream07218@users.noreply.github.com"
+          cp /tmp/dl/index.html /tmp/dl/README.md /tmp/dl/preview.png .
+          git add index.html README.md preview.png
+          git commit -m "feat: 精灵/瓦片/字体替换为 NES 原版素材" || echo "no change on main"
+          git push -q origin main
+          git checkout -q -B gh-pages origin/gh-pages
+          cp /tmp/dl/index.html /tmp/dl/README.md /tmp/dl/preview.png .
+          git add index.html README.md preview.png
+          git commit -m "feat: 精灵/瓦片/字体替换为 NES 原版素材" || echo "no change on gh-pages"
+          git push -q origin gh-pages
