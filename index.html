@@ -122,7 +122,7 @@
     <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 火球</span>
     <span><kbd>P</kbd> 暂停</span>
     <span><kbd>M</kbd> 静音</span>
-    <span class="note">同人致敬 · 非任天堂官方作品 · 画面与音效均由代码实时生成</span>
+    <span class="note">同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
   </div>
 </div>
 <div id="touch" aria-hidden="true">
@@ -171,294 +171,275 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-/* ===================== 2. 5×7 像素字体 ===================== */
-const FONT = {
-  '0': ['01110','10001','10011','10101','11001','10001','01110'],
-  '1': ['00100','01100','00100','00100','00100','00100','01110'],
-  '2': ['01110','10001','00001','00010','00100','01000','11111'],
-  '3': ['11111','00010','00100','00010','00001','10001','01110'],
-  '4': ['00010','00110','01010','10010','11111','00010','00010'],
-  '5': ['11111','10000','11110','00001','00001','10001','01110'],
-  '6': ['00110','01000','10000','11110','10001','10001','01110'],
-  '7': ['11111','00001','00010','00100','01000','01000','01000'],
-  '8': ['01110','10001','10001','01110','10001','10001','01110'],
-  '9': ['01110','10001','10001','01111','00001','00010','01100'],
-  'A': ['01110','10001','10001','11111','10001','10001','10001'],
-  'B': ['11110','10001','10001','11110','10001','10001','11110'],
-  'C': ['01110','10001','10000','10000','10000','10001','01110'],
-  'D': ['11110','10001','10001','10001','10001','10001','11110'],
-  'E': ['11111','10000','10000','11110','10000','10000','11111'],
-  'F': ['11111','10000','10000','11110','10000','10000','10000'],
-  'G': ['01110','10001','10000','10111','10001','10001','01111'],
-  'H': ['10001','10001','10001','11111','10001','10001','10001'],
-  'I': ['01110','00100','00100','00100','00100','00100','01110'],
-  'J': ['00111','00010','00010','00010','00010','10010','01100'],
-  'K': ['10001','10010','10100','11000','10100','10010','10001'],
-  'L': ['10000','10000','10000','10000','10000','10000','11111'],
-  'M': ['10001','11011','10101','10101','10001','10001','10001'],
-  'N': ['10001','11001','10101','10011','10001','10001','10001'],
-  'O': ['01110','10001','10001','10001','10001','10001','01110'],
-  'P': ['11110','10001','10001','11110','10000','10000','10000'],
-  'Q': ['01110','10001','10001','10001','10101','10010','01101'],
-  'R': ['11110','10001','10001','11110','10100','10010','10001'],
-  'S': ['01111','10000','10000','01110','00001','00001','11110'],
-  'T': ['11111','00100','00100','00100','00100','00100','00100'],
-  'U': ['10001','10001','10001','10001','10001','10001','01110'],
-  'V': ['10001','10001','10001','10001','10001','01010','00100'],
-  'W': ['10001','10001','10001','10101','10101','11011','10001'],
-  'X': ['10001','10001','01010','00100','01010','10001','10001'],
-  'Y': ['10001','10001','01010','00100','00100','00100','00100'],
-  'Z': ['11111','00001','00010','00100','01000','10000','11111'],
-  '-': ['00000','00000','00000','11111','00000','00000','00000'],
-  '!': ['00100','00100','00100','00100','00100','00000','00100'],
-  '.': ['00000','00000','00000','00000','00000','00000','00100'],
-  ' ': ['00000','00000','00000','00000','00000','00000','00000'],
-};
+/* ===================== 2. 原版 8×8 像素字体（NES 字库） ===================== */
+const FONT_CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ©!-×.';
+const FONTD = [
+  '................................................................',
+  '..###....#..##..##...##.##...##.##...##..##..#....###...........',
+  '...##.....###......##......##......##......##....######.........',
+  '.#####..##...##.....###...####...####...###.....#######.........',
+  '.######.....##.....##.....####.......##.##...##..#####..........',
+  '...###....####...##.##..##..##..#######.....##......##..........',
+  '######..##......######.......##......##.##...##..#####..........',
+  '..####...##.....##......######..##...##.##...##..#####..........',
+  '#######.##...##.....##.....##.....##......##......##............',
+  '.#####..##...##.##...##..#####..##...##.##...##..#####..........',
+  '.#####..##...##.##...##..######......##.....##...####...........',
+  '..###....##.##..##...##.##...##.#######.##...##.##...##.........',
+  '######..##...##.##...##.######..##...##.##...##.######..........',
+  '..####...##..##.##......##......##.......##..##...####..........',
+  '#####...##..##..##...##.##...##.##...##.##..##..#####...........',
+  '#######.##......##......######..##......##......#######.........',
+  '#######.##......##......######..##......##......##..............',
+  '..#####..##.....##......##..###.##...##..##..##...#####.........',
+  '##...##.##...##.##...##.#######.##...##.##...##.##...##.........',
+  '.######....##......##......##......##......##....######.........',
+  '...####......##......##......##.##...##.##...##..#####..........',
+  '##...##.##..##..##.##...####....#####...##.###..##..###.........',
+  '.##......##......##......##......##......##......######.........',
+  '##...##.###.###.#######.#######.##.#.##.##...##.##...##.........',
+  '##...##.###..##.####.##.#######.##.####.##..###.##...##.........',
+  '.#####..##...##.##...##.##...##.##...##.##...##..#####..........',
+  '######..##...##.##...##.##...##.######..##......##..............',
+  '.#####..##...##.##...##.##...##.##.####.##..##...####.#.........',
+  '######..##...##.##...##.##..###.#####...##.###..##..###.........',
+  '.####...##..##..##.......#####.......##.##...##..#####..........',
+  '.######....##......##......##......##......##......##...........',
+  '##...##.##...##.##...##.##...##.##...##.##...##..#####..........',
+  '##...##.##...##.##...##.###.###..#####....###......#............',
+  '##...##.##...##.##.#.##.#######.#######.###.###.##...##.........',
+  '##...##.###.###..#####....###....#####..###.###.##...##.........',
+  '.##..##..##..##..##..##...####.....##......##......##...........',
+  '#######.....###....###....###....###....###.....#######.........',
+  '..####...#....#.#..##..##.#....##.#....##..##..#.#....#...####..',
+  '...##.....####....####....####.....##......##..............##...',
+  '.........................######..######.........................',
+  '.................#...#....#.#......#......#.#....#...#..........',
+  '..................................................##......##....',
+];
+const _fontCache = new Map();
+function _fontAtlas(color) {
+  let c = _fontCache.get(color);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = FONT_CHARS.length * 8; c.height = 8;
+  const x = c.getContext('2d');
+  x.fillStyle = color;
+  for (let i = 0; i < FONTD.length; i++) {
+    const gl = FONTD[i];
+    for (let r = 0; r < 8; r++) {
+      for (let q = 0; q < 8; q++) if (gl[r * 8 + q] === '#') x.fillRect(i * 8 + q, r, 1, 1);
+    }
+  }
+  _fontCache.set(color, c);
+  return c;
+}
 function drawText(g, text, x, y, color = '#ffffff', shadow = '#000000', scale = 1) {
   const s = String(text).toUpperCase();
   const pass = shadow ? 2 : 1;
   for (let p = 0; p < pass; p++) {
-    g.fillStyle = p === 0 ? shadow : color;
+    const atlas = _fontAtlas(p === 0 && shadow ? shadow : color);
     const ox = x + (p === 0 ? scale : 0), oy = y + (p === 0 ? scale : 0);
     for (let i = 0; i < s.length; i++) {
-      const glyph = FONT[s[i]] || FONT[' '];
-      for (let r = 0; r < 7; r++) {
-        const row = glyph[r];
-        for (let c = 0; c < 5; c++) {
-          if (row[c] === '1') g.fillRect(ox + i * 6 * scale + c * scale, oy + r * scale, scale, scale);
-        }
-      }
+      const idx = FONT_CHARS.indexOf(s[i]);
+      if (idx <= 0) continue;
+      g.drawImage(atlas, idx * 8, 0, 8, 8, ox + i * 8 * scale, oy, 8 * scale, 8 * scale);
     }
   }
 }
 
-/* ===================== 3. 像素精灵 ===================== */
-const PAL_NORMAL = { r: '#e52521', s: '#f8b070', b: '#7c3f00', u: '#2038ec', y: '#fcd800', k: '#000000', w: '#ffffff' };
-const PAL_FIRE   = { r: '#ffffff', s: '#f8b070', b: '#7c3f00', u: '#e52521', y: '#fcd800', k: '#000000', w: '#ffffff' };
+/* ===================== 3. 原版 NES 素材（精灵 / 瓦片点阵） ===================== */
+const PAL = {"r": "#bd4131", "b": "#887000", "B": "#797b00", "a": "#6a6b04", "s": "#eca732", "k": "#000000", "w": "#fcfcfc", "W": "#ffffff", "g": "#1b9d00", "l": "#93dc00", "o": "#a35d00", "p": "#ffd1cb", "y": "#e79c21", "d": "#642d00", "m": "#9a4c00", "q": "#522100", "e": "#b5b5b5", "f": "#737373", "D": "#bd4400", "G": "#005000", "c": "#3cbcfc", "Y": "#f8b800", "R": "#fc7460", "L": "#00a800", "X": "#d82800", "U": "#0000bc", "C": "#6888fc", "T": "#71b8ff"};
+const SPRD = {
+  sm_idle: [16,16,'.....rrrrr......','....rrrrrrrrr...','....bbbssbs.....','...bsbsssbsss...','...bsbbsssbsss..','...bbssssbbbb...','.....sssssss....','....bbrbbb......','...bbbrbbrbbb...','..bbbbrrrrbbbb..','..ssbrsrrsrbss..','..sssrrrrrrsss..','..ssrrrrrrrrss..','....rrr..rrr....','...bbb....bbb...','..bbbb....bbbb..'],
+  sm_walk1: [16,16,'................','......rrrrr.....','.....rrrrrrrrr..','.....bbbssbs....','....bsbsssbsss..','....bsbbsssbsss.','....bbssssbbbb..','......sssssss...','.....bbbbrb.s...','....sbbbbbbsss..','...ssrbbbbbss...','...bbrrrrrrr....','...brrrrrrrr....','..bbrrr.rrr.....','..b....bbb......','.......bbbb.....'],
+  sm_walk2: [16,16,'.....rrrrr......','....rrrrrrrrr...','....bbbssbs.....','...bsbsssbsss...','...bsbbsssbsss..','...bbssssbbbb...','.....sssssss....','..bbbbrrbb......','ssbbbbrrrbbbsss.','sss.bbrsrrrbbss.','ss..rrrrrrr..b..','...rrrrrrrrrbb..','..rrrrrrrrrrbb..','.bbrrr...rrrbb..','.bbb............','..bbb...........'],
+  sm_walk3: [16,16,'.....rrrrr......','....rrrrrrrrr...','....bbbssbs.....','...bsbsssbsss...','...bsbbsssbsss..','...bbssssbbbb...','.....sssssss....','....bbrbbb......','...bbbbrrbb.....','...bbbrrsrrs....','...bbbbrrrrr....','...rbbsssrrr....','....rbssrrr.....','.....rrrbbb.....','.....bbbbbbb....','.....bbbb.......'],
+  sm_skid: [16,16,'......rrrrr.....','....brrrrrrrr...','...bbbbbbsbs....','..ssbssbssssss..','..ssbssbbssbbss.','...ssbssssssbb..','....rrrbbbrss...','...rrsssbrrbbb..','...rbsssbbbbbb..','...rrrssbbbbbb..','....rrrrrbbbb...','....rbbbrrrr....','.....bbbbrrr....','..b.brrbbbr.....','..bbbbbr........','...bbbb.........'],
+  sm_jump: [16,16,'.............sss','......rrrrr..sss','.....rrrrrrrrrss','.....bbbssbs.bbb','....bsbsssbssbbb','....bsbbsssbsssb','....bbssssbbbbb.','......sssssssb..','..bbbbbrbbbrb...','.bbbbbbbrbbbr..b','ssbbbbbbrrrrr..b','sss.rrbrrsrrsrbb','.s.brrrrrrrrrrbb','..bbbrrrrrrrrrbb','.bbbrrrrrrr.....','.b..rrrr........'],
+  sm_die: [16,16,'................','......rrrr......','...s.rrrrrr.s...','.sssbsbssbsbsss.','.ssbbsbssbsbbss.','.ssbbbssssbbbss.','...bbbbssbbbb...','....bsbbbbsb....','....bssssssb....','...rrrssssrrr...','..bbrrbbbbrrbb..','..bbbrrbbrrbbb..','..bbbrsrrsrbbb..','..bbbrrrrrrbbb..','...bbrrrrrrbb...','................'],
+  big_idle: [16,32,'......rrrrr.....','....rrrrrrs.....','...rrrrrrss.....','...rrrrrrrrrrr..','...BBBssBsss....','..BssBssBBssss..','..BssBBssssssss.','.BBssBBsssBssss.','.BBsssssBBBBBB..','.BBBsssssBBBBB..','...BBssssssss...','....Bsssssa.....','....BrBBBBrB....','...BBrBBBBrBB...','..BBBrBBBBrBBB..','.BBBBrBBBBrBBBB.','.BBBrrBBBBrrBBB.','BBBBrrBBBBrrBBBB','BBBBrrrrrrrrBBBB','BBBBrsrrrrsrBBBB','ssssrrrrrrrrssss','ssssrrrrrrrrssss','.sssrrrrrrrrsss.','.ssrrrrrrrrrrss.','..rrrrrrrrrrrr..','.rrrrrr..rrrrrr.','.rrrrr....rrrrr.','.rrrrr....rrrrr.','..BBBB....BBBB..','..BBBB....BBBB..','BBBBBB....BBBBBB','BBBBBB....BBBBBB'],
+  big_walk1: [16,32,'......rrrrr.....','....rrrrrrs.....','...rrrrrrss.....','...rrrrrrrrrrr..','...BBBssBsss....','..BssBssBBssss..','..BssBBssssssss.','.BBssBBsssBssss.','.BBsssssBBBBBB..','.BBBsssssBBBBB..','...BBssssssss...','.....BBBss......','....rrrrBBr...s.','...BBBBrrBBr.sss','..BBBBBBrrBrBsss','.BBBBBBBrrBBrsss','.BBBBBBBrrBBrBsB','.BBBBBBrrrBBrBB.','BBBBBBrrrsrBsB..','BBBBrrrrrrrrr...','sssssrrrrrrrr...','sssssrrrrrrrr..B','ssssrrrrrrrrr.BB','.sssrrrrrrrBBBBB','...rarrrrrrBBBBB','..BrrBrrrrrBBBBB','BBBrrraarrrBBBBB','BBBBrrrr...BBBBB','BBBBBr..........','.BBB............','.BBB............','..BBB...........'],
+  big_walk2: [16,32,'................','................','.......rrrrr....','.....rrrrrrs....','....rrrrrrss....','....rrrrrrrrrrr.','....BBBssBsss...','...BssBssBBssss.','...BssBBssssssss','..BBssBBsssBssss','..BBsssssBBBBBB.','...BBsssssBBBBB.','.....Bssssssss..','....Brrrsss.....','...BrBBBrB......','...BrBBBBrB.....','..BBrBBBBBrrss..','..BrrBBBBBBBssss','..BrrrBBBBBBssss','...rrrBBBBBBBsss','...rrrrBBBBBBsss','...rrrrrrBBBr...','...rrrrrrrrrr...','...rrrrrrrrrB...','BBBBrrrrrrrBrr..','BBBBrrrrrBBrrr..','BBBBrrrrBrrrr...','BBBBrrr..rrrr...','BBBB.....BBBB...','BB.......BBBB...','B........BBBBBB.','.........BBBBBB.'],
+  big_walk3: [16,32,'................','......rrrrr.....','....rrrrrrs.....','...rrrrrrss.....','...rrrrrrrrrrr..','...BBBssBsss....','..BssBssBBssss..','..BssBBssssssss.','.BBssBBsssBssss.','.BBsssssBBBBBB..','..BBsssssBBBBB..','...BBssssssss...','....rrrrss......','...BrBBrrBB.....','..BrBBBBrrB.....','..BrBBBBrrBB....','..BrBBBBrrrB....','..BrBBBBBssB....','..BrBBBBssss....','..rrBBBBssssr...','..rrrBBBssssrr..','..rrrrBBsssrrr..','..rrrrrrBBrrrr..','...rrrrrBBBrr...','....rrrBBBBBB...','....rrBBBBBB....','.....rrBBBB.....','.....BrrrBBB....','.....BBBB.BB....','....BBBBB.......','....BBBBBBB.....','......BBBBB.....'],
+  big_skid: [16,32,'......rrrrrrr...','..BBrrrrrrrss...','.BBBrrrrrrrs....','.ssBBssBrrrrrr..','ssssBssBssBssrr.','ssssBssBssBBs...','ssBsrsssBssssss.','sBsBrrsssssBssss','ssBrrBBssBBBBsss','...rBBBssssBBBB.','..rrBBBBBsssss..','..rBBsssBBrrrBB.','..rBsssssrrrBBB.','..rBsssssBBrBBB.','....sssssBBBBBBB','..rrrsBssBBBBBBB','..rrrrssBBBBBBBB','..rrrrrrrBBBBBBB','...rrrrrrrBBBBBB','....BBBrrrrrBBB.','.....BBBBBrrrrr.','..BBBBBBBBrrrrr.','..BssssBBBBrrr..','..BssssssBBr....','....rrrrssB.....','B..rrrrrrr......','BB..Brrrr.......','BBBBBBBrr.......','.BBBBBBB........','..BBBBBB........','...BBBB.........','....BBB.........'],
+  big_jump: [16,32,'............sss.','...........ssBss','......rrrrrssBBs','....rrrrrrrsssss','...rrrrrrrrBBBBB','...rrrrrrrrrrrBB','...BBBssBsssBBBB','..BssBssBsssssBB','..BssBBssssssssB','..BssBBsssBssssB','.BBsssssBBBBBBB.','.BBBBssssBBBBsB.','...BBssssssssBB.','....rrrrBBrBBBB.','.BBBBBBrrBrBBB..','BBBBBBBBrBBrBB..','BBBBBBBBrrBrB...','BBssBBBBrrBBr...','BssssBBrrrrBs...','sssssBrrrsrrr...','sssssrrrrrrrr...','s.ssrrrrrrrrr..B','.ssrrrrrrrrrr.BB','...rrrrrrrrrBBBB','...BrrrrrrrrBBBB','BBBrBBrrrrrrBBBB','BBBrrrBBrrrrBBBB','BBBrrrrr..rrBBBB','BBBrrrrr........','BBBrrrr.........','BB..............','B...............'],
+  goomba1: [16,16,'......oooo......','.....oooooo.....','....oooooooo....','...oooooooooo...','..okkooooookko..','.ooopkooookpooo.','.ooopkkkkkkpooo.','oooopkpoopkpoooo','oooopppoopppoooo','oooooooooooooooo','.ooooppppppoooo.','....pppppppp....','..kkpppppppp....','.kkkkkpppppkk...','.kkkkkkpppkkk...','..kkkkk..kkk....'],
+  goomba2: [16,16,'......oooo......','.....oooooo.....','....oooooooo....','...oooooooooo...','..okkooooookko..','.ooopkooookpooo.','.ooopkkkkkkpooo.','oooopkpoopkpoooo','oooopppoopppoooo','oooooooooooooooo','.ooooppppppoooo.','....pppppppp....','....ppppppppkk..','...kkpppppkkkkk.','...kkkpppkkkkkk.','....kkk..kkkkk..'],
+  goomba_flat: [16,16,'................','................','................','................','................','................','................','................','......oooo......','...oooooooooo...','.ookkkooookkkoo.','ooppppkkkkppppoo','oooooooooooooooo','...pppppppppp...','....pppppppp....','.kkkkk....kkkkk.'],
+  koopa1: [16,24,'...........w....','..........www...','..........wwws..','.........swwgs..','.........swwgss.','.........swwgss.','.........swwwss.','.........sswssgs','.........sssssss','...ggggg.ss..sss','..gsgggsgws...ss','..ggsgsggwss....','.gwwgsggggwss...','.gwgsgsgggwssss.','.sgsgggsgswsss..','.gsgggggsgwws...','.sgsgggsgsgws...','.gggsgsgggsws...','.ggggsgggggw....','wwwgsgsgggww....','.swwwggswwws....','.ssswwwwwsss....','.sss....sss.....','..sss..sss......'],
+  koopa2: [16,24,'................','............w...','...........www..','..........swww..','.........sswwgs.','.........sswwgs.','.........sswwgs.','.........sswwws.','.........ssswsss','.........sssssgs','...ggggg..ssssss','..gsgggsg.ss.sss','.gggsgsgg.ss..ss','.gwwgsggggwss.ss','.gwgsgsgggwss.s.','.sgsgggsgswss...','.gsgggggsgwwss..','.sgsgggsgsgws...','.gggsgsgggsws...','.ggggsgggggw....','wwwgsgsgggww....','..wwwggswwwss...','.ssswwwwwsssss..','ssss......sssss.'],
+  shell: [16,24,'................','................','................','................','................','................','................','................','................','.....sggggs.....','....ggssssgg....','...ggsggggsgg...','...gsggggggsg...','..gsggggggggsg..','..sgsggggggsgs..','.sgggsggggsgggs.','.gggggssssggggg.','wwwggsggggsggwww','wwwwsggggggswwww','...wwggggggww...','....wwggggww....','.....wwwwww.....','......wwww......','................'],
+  shell_legs: [16,24,'................','................','................','................','................','................','................','................','................','.....sggggs.....','....ggssssgg....','...ggsggggsgg...','...gsggggggsg...','..gsggggggggsg..','..sgsggggggsgs..','.sgggsggggsgggs.','.gggggssssggggg.','wwwggsggggsggwww','wwwwsggggggswwww','..swwggggggwws..','.ssswwggggwwsss.','.sss.wwwwww.sss.','.ss...wwww...ss.','.s............s.'],
+  mush: [16,16,'......ssss......','.....ssssrr.....','....ssssrrrr....','...sssssrrrrr...','..sssssssrrrss..','.ssrrrsssssssss.','.srrrrrssssssss.','ssrrrrrsssssrrss','ssrrrrrsssssrrrs','sssrrrsssssssrrs','ssssssssssssssss','.srrrwwwwwwrrrs.','....wwwwwwww....','....wwwwwwsw....','....wwwwwwsw....','.....wwwwsw.....'],
+  flower0: [16,16,'....wwwwwwww....','..wwwwwwwwwwww..','.wwwsssssssswww.','wwsssrrrrrrsssww','wwsssrrrrrrsssww','.wwwsssssssswww.','..wwwwwwwwwwww..','....wwwwwwww....','.......gg.......','ggg....gg....ggg','.ggg...gg...ggg.','.gggg..gg..gggg.','..gggg.gg.gggg..','..gggg.gg.gggg..','...gggggggggg...','......gggg......'],
+  flower1: [16,16,'....pppppppp....','..pppppppppppp..','.pppooooooooppp.','ppoookkkkkkooopp','ppoookkkkkkooopp','.pppooooooooppp.','..pppppppppppp..','....pppppppp....','.......gg.......','ggg....gg....ggg','.ggg...gg...ggg.','.gggg..gg..gggg.','..gggg.gg.gggg..','..gggg.gg.gggg..','...gggggggggg...','......gggg......'],
+  flower2: [16,16,'....ssssssss....','..ssssssssssss..','.sssBBBBBBBBsss.','ssBBBrrrrrrBBBss','ssBBBrrrrrrBBBss','.sssBBBBBBBBsss.','..ssssssssssss..','....ssssssss....','.......gg.......','ggg....gg....ggg','.ggg...gg...ggg.','.gggg..gg..gggg.','..gggg.gg.gggg..','..gggg.gg.gggg..','...gggggggggg...','......gggg......'],
+  flower3: [16,16,'....wwwwwwww....','..wwwwwwwwwwww..','.wwwsssssssswww.','wwsssggggggsssww','wwsssggggggsssww','.wwwsssssssswww.','..wwwwwwwwwwww..','....wwwwwwww....','.......gg.......','ggg....gg....ggg','.ggg...gg...ggg.','.gggg..gg..gggg.','..gggg.gg.gggg..','..gggg.gg.gggg..','...gggggggggg...','......gggg......'],
+  flag: [16,16,'wwwwwwwwwwwwwwww','.wwwwwwwwgggggww','..wwwwwwggwgwggw','...wwwwwgwwgwwgw','....wwwwgwgggwgw','.....wwwgggwgggw','......wwgggggggw','.......wwwgggwww','........wwwwwwww','.........wwwwwww','..........wwwwww','...........wwwww','............wwww','.............www','..............ww','...............w'],
+  shrap0: [8,8,'...oko..','..okooo.','.okokoko','okoookoo','koookooo','oookooo.','.okoko..','..ooo...'],
+  shrap1: [8,8,'..ooo...','.okoko..','oookooo.','koookooo','okoookoo','.okokoko','..okooo.','...oko..'],
+  shrap2: [8,8,'..oko...','.oooko..','okokoko.','ookoooko','oookoook','.oookooo','..okoko.','...ooo..'],
+  shrap3: [8,8,'...ooo..','..okoko.','.oookooo','oookoook','ookoooko','okokoko.','.oooko..','..oko...'],
+  fire0: [8,8,'..rrrr..','.rryyrr.','rrryyyrr','ryywwyyr','ryywwyyr','rrryyyrr','.rryyrr.','..rrrr..'],
+  fire1: [8,8,'..rrrr..','.ryyyrr.','rrywyyrr','ryywwyyr','rryywyyr','rryyyyyy','.rryyrr.','..rrrr..'],
+  fire2: [8,8,'..rrrr..','.rryyrr.','rrrryyrr','ryyyywry','ryyywwry','rryyyyrr','.rrryyr.','..rrrr..'],
+  fire3: [8,8,'..rrrr..','.rryyrr.','rryyyywr','ryyywwyr','ryywwyyr','rryyyyrr','.rryyrr.','..rrrr..'],
+};
+const TILD = {
+  ground: [16,16,'oppppppppkoppppo','pooooooookpooook','pooooooookpooook','pooooooookpooook','pooooooookpkoook','pooooooookokkkko','pooooooookpppppk','pooooooookpooook','pooooooookpooook','pooooooookpooook','kkooooookpoooook','ppkkooookpoooook','poppkkkkpooooook','pooopppkpooooook','pooooookpoooookk','okkkkkkopkkkkkko'],
+  bricks: [16,16,'oooooookoooooook','oooooookoooooook','oooooookoooooook','kkkkkkkkkkkkkkkk','oookoooooookoooo','oookoooooookoooo','oookoooooookoooo','kkkkkkkkkkkkkkkk','oooooookoooooook','oooooookoooooook','oooooookoooooook','kkkkkkkkkkkkkkkk','oookoooooookoooo','oookoooooookoooo','oookoooooookoooo','kkkkkkkkkkkkkkkk'],
+  hard: [16,16,'.kkkkkkkkkkkkkk.','kooooooooooooook','kokooooooooookok','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kooooooooooooook','kokooooooooookok','kooooooooooooook','.kkkkkkkkkkkkkk.'],
+  chocolate: [16,16,'oppppppppppppppk','poppppppppppppkk','ppoppppppppppkkk','pppoppppppppkkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','ppppooooooookkkk','pppkkkkkkkkkokkk','ppkkkkkkkkkkkokk','pkkkkkkkkkkkkkok','kkkkkkkkkkkkkkko'],
+  chance1: [16,16,'.oooooooooooooo.','oyyyyyyyyyyyyyyk','oykyyyyyyyyyykyk','oyyyyoooooyyyyyk','oyyyookkkooyyyyk','oyyyookyyookyyyk','oyyyookyyookyyyk','oyyyykkyoookyyyk','oyyyyyyookkkyyyk','oyyyyyyookyyyyyk','oyyyyyyykkyyyyyk','oyyyyyyooyyyyyyk','oyyyyyyookyyyyyk','oykyyyyykkyyykyk','oyyyyyyyyyyyyyyk','kkkkkkkkkkkkkkkk'],
+  chance2: [16,16,'.oooooooooooooo.','oooooooooooooook','ookooooooooookok','oooooooooooooook','ooooookkkooooook','ooooookooookoook','ooooookooookoook','oooookkooookoook','oooooooookkkoook','oooooooookoooook','ooooooookkoooook','oooooooooooooook','oooooooookoooook','ookoooookkoookok','oooooooooooooook','kkkkkkkkkkkkkkkk'],
+  chance3: [16,16,'.oooooooooooooo.','oddddddddddddddk','odkddddddddddkdk','oddddooooodddddk','odddookkkooddddk','odddookqqookdddk','odddookqqookdddk','oddddkkqoookdddk','oddddddookkkdddk','oddddddookdddddk','odddddddkkdddddk','oddddddooddddddk','oddddddookdddddk','odkdddddkkdddkdk','oddddddddddddddk','kkkkkkkkkkkkkkkk'],
+  coin1: [16,16,'................','................','.....sssskk.....','....sssssskk....','....ssoosskk....','...ssossksskk...','...ssossksskk...','...ssossksskk...','...ssossksskk...','...ssossksskk...','...ssossksskk...','...ssossksskk...','...ssossksskk...','....sskksskk....','....sssssskk....','.....sssskk.....'],
+  coin2: [16,16,'................','................','.....ooookk.....','....ooooookk....','....ooooookk....','...oooookookk...','...oooookookk...','...oooookookk...','...oooookookk...','...oooookookk...','...oooookookk...','...oooookookk...','...oooookookk...','....ookkookk....','....ooooookk....','.....ooookk.....'],
+  coin3: [16,16,'................','................','.....ddddkk.....','....ddddddkk....','....ddooddkk....','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','...ddoddkddkk...','....ddkkddkk....','....ddddddkk....','.....ddddkk.....'],
+  pipeTL: [16,16,'kkkkkkkkkkkkkkkk','klllllllllllllll','kgggggllllllgggg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','klllggllllllgllg','kkkkkkkkkkkkkkkk','..kkkkkkkkkkkkkk'],
+  pipeTR: [16,16,'kkkkkkkkkkkkkkkk','lllllllllllllllk','gggggggggggggggk','ggggggggglglgllk','gggggggggglglllk','ggggggggglglgllk','gggggggggglglllk','ggggggggglglgllk','gggggggggglglllk','ggggggggglglgllk','gggggggggglglllk','ggggggggglglgllk','gggggggggglglllk','ggggggggglglgllk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkk..'],
+  pipeL: [16,16,'..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll','..klllgglllllgll'],
+  pipeR: [16,16,'gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..','gggggggglglllk..','ggggggggglgllk..'],
+  cloud11: [16,16,'................','................','................','................','................','................','................','................','.............kkk','............kWWW','...........kWWWW','...........WWWWW','.........kkWWWWW','........kWWWWWWW','........kWWWWWWW','.........kWWWWWW'],
+  cloud12: [16,16,'......kkkk......','.....kWWWWk.....','...kkWWWWWWk....','..kWWWWWWWWk.k..','..kWWWWWWWWWkWk.','..kWWWWWWTWWWWWk','.kWWWTTWWWTWWWWk','kWWWTWWWWWWWWWWk','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW','WWWWWWWWWWWWWWWW'],
+  cloud13: [16,16,'................','................','................','................','................','................','................','................','k..k............','k.kWk...........','WkWWk...........','WWWWk.k.........','WWWWWkWk........','WWWWWWWk........','WWWWWWWk........','WWWWWWk.........'],
+  cloud21: [16,16,'..........kWWTWW','...........kWWTW','............kWWT','............kWWW','.............kkk','................','................','................','................','................','................','................','................','................','................','................'],
+  cloud22: [16,16,'WWWWWWWWWTWWWWWW','WTWWWWWWTWWWWWWW','TTTWWWTTTTWWWWTW','WWTTTTTTWTTTTTWW','WWWWTTWWWWTTTWWW','kWWWWWWkWWWWWWWW','.kkWWWk.kkWWWWkk','...kkk....kkkk..','................','................','................','................','................','................','................','................'],
+  cloud23: [16,16,'WWWWWk..........','WWWWWWk.........','WWWWWWWk........','WWWWWWW.........','WWWWWkk.........','kWWkk...........','.kk.............','................','................','................','................','................','................','................','................','................'],
+  bush1: [16,16,'................','................','................','................','................','................','................','................','.............kkk','............klll','...........kllll','...........lllll','.........kklllll','........klllllll','........klllllll','.........kllllll'],
+  bush2: [16,16,'......kkkk......','.....kllllk.....','...kkllllllk....','..kllllllllk.k..','..klllllllllklk.','..kllllllglllllk','.klllgglllgllllk','klllgllllllllllk','llllllllllllllll','llllllllllllllll','llllllllllllllll','llllllllllllllll','llllllllllllllll','llllllllllllllll','llllllllllllllll','llllllllllllllll'],
+  bush3: [16,16,'................','................','................','................','................','................','................','................','k..k............','k.klk...........','lkllk...........','llllk.k.........','lllllklk........','lllllllk........','lllllllk........','llllllk.........'],
+  hill_left: [16,16,'...............k','..............kg','.............kgg','............kggg','...........kgggg','..........kggggg','.........kgggggg','........kggggggg','.......kgggggggg','......kggggggggg','.....kgggggggggg','....kggggggggggg','...kgggggggggggg','..kggggggggggggg','.kgggggggggggggg','kggggggggggggggg'],
+  hill_stains_right: [16,16,'gggggggggggggkgg','ggggggggggggkkkg','ggggggggggggkkkg','ggggggggggggkkkg','gggggggggkkgkkkg','gggggggggkkggkgg','gggggggggkkggggg','gggggggggkkggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg'],
+  hill_right: [16,16,'k...............','gk..............','ggk.............','gggk............','ggggk...........','gggggk..........','ggggggk.........','gggggggk........','ggggggggk.......','gggggggggk......','ggggggggggk.....','gggggggggggk....','ggggggggggggk...','gggggggggggggk..','ggggggggggggggk.','gggggggggggggggk'],
+  hill_top: [16,16,'................','................','................','................','................','................','................','................','................','................','................','................','................','.....kkkkkk.....','..kkkggggggkkk..','kkggggggggggggkk'],
+  hill_stains_left: [16,16,'gggggkgggggggggg','ggggkkkggggggggg','ggggkkkggggggggg','ggggkkkggggggggg','gkkgkkkggggggggg','gkkggkgggggggggg','gkkggggggggggggg','gkkggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg'],
+  tile_green: [16,16,'gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg','gggggggggggggggg'],
+  tile_black: [16,16,'kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk'],
+  finial: [16,16,'................','................','................','................','................','................','................','................','......kkkk......','.....klgggk.....','....klgggggk....','....klgggggk....','....kggggggk....','....kggggggk....','.....kggggk.....','......kkkk......'],
+  pole: [16,16,'.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......','.......ll.......'],
+  castle_top_closed: [16,16,'ppppoookoooppppp','ooopoookooopoooo','ooopoookooopoooo','ooopkkkkkkkpoooo','ooopooooooopoooo','ooopooooooopoooo','ooopooooooopoooo','kkkpppppppppkkkk','oooooookoooooook','oooooookoooooook','oooooookoooooook','kkkkkkkkkkkkkkkk','oookoooooookoooo','oookoooooookoooo','oookoooooookoooo','kkkkkkkkkkkkkkkk'],
+  castle_top_open: [16,16,'pppp.......ppppp','ooop.......poooo','ooop.......poooo','ooop.......poooo','ooop.......poooo','ooop.......poooo','ooop.......poooo','kkkpppppppppkkkk','oooooookoooooook','oooooookoooooook','oooooookoooooook','kkkkkkkkkkkkkkkk','oookoooooookoooo','oookoooooookoooo','oookoooooookoooo','kkkkkkkkkkkkkkkk'],
+  castle_win_right: [16,16,'kkkkkkkkoooooook','kkkkkkkkoooooook','kkkkkkkkoooooook','kkkkkkkkkkkkkkkk','kkkkkkkkoookoooo','kkkkkkkkoookoooo','kkkkkkkkoookoooo','kkkkkkkkkkkkkkkk','kkkkkkkkoooooook','kkkkkkkkoooooook','kkkkkkkkoooooook','kkkkkkkkkkkkkkkk','kkkkkkkkoookoooo','kkkkkkkkoookoooo','kkkkkkkkoookoooo','kkkkkkkkkkkkkkkk'],
+  castle_arch: [16,16,'oooookkkkkkooook','oookkkkkkkkkkook','ookkkkkkkkkkkkok','kkkkkkkkkkkkkkkk','okkkkkkkkkkkkkko','okkkkkkkkkkkkkko','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk','kkkkkkkkkkkkkkkk'],
+  castle_win_left: [16,16,'oooooookkkkkkkkk','oooooookkkkkkkkk','oooooookkkkkkkkk','kkkkkkkkkkkkkkkk','oookooookkkkkkkk','oookooookkkkkkkk','oookooookkkkkkkk','kkkkkkkkkkkkkkkk','oooooookkkkkkkkk','oooooookkkkkkkkk','oooooookkkkkkkkk','kkkkkkkkkkkkkkkk','oookooookkkkkkkk','oookooookkkkkkkk','oookooookkkkkkkk','kkkkkkkkkkkkkkkk'],
+};
+/* 火焰形态调色板：红→白、棕/橄榄→红（原版 SMB1 火焰配色） */
+const PAL_FIRE = Object.assign({}, PAL, { r: '#fcfcfc', b: '#bd4131', B: '#bd4131', a: '#bd4131' });
 
-function makeSprite(rows, pal, w = 16) {
-  const h = rows.length;
+function _paint(rows, pal, w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   for (let y = 0; y < h; y++) {
-    const row = (rows[y] || '').padEnd(w, '.');
+    const row = rows[y] || '';
     for (let x = 0; x < w; x++) {
       const ch = row[x];
-      if (ch && ch !== '.') {
-        const col = pal[ch];
-        if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
-      }
+      if (!ch || ch === '.') continue;
+      const col = pal[ch];
+      if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
     }
   }
   return c;
 }
-
-/* ---- 小个子马里奥 16×16（面朝右） ---- */
-const SM_IDLE = [
-  '................',
-  '.....rrrrrr.....',
-  '....rrrrrrrrr...',
-  '....bbbsssks....',
-  '...bsbsssssks...',
-  '...bsbbssssks...',
-  '...bbsssssss....',
-  '.....ssssss.....',
-  '...rrruurrr.....',
-  '..rrrruuuurrrr..',
-  '..ssrruuuuurss..',
-  '..ssuuuuuuuuss..',
-  '...uuuuuuuuuu...',
-  '...uuuu..uuuu...',
-  '..bbbb....bbbb..',
-  '..bbb......bbb..',
-];
-const SM_WALK1 = [
-  '................',
-  '.....rrrrrr.....',
-  '....rrrrrrrrr...',
-  '....bbbsssks....',
-  '...bsbsssssks...',
-  '...bsbbssssks...',
-  '...bbsssssss....',
-  '.....ssssss.....',
-  '...rrruurrr.....',
-  '..rrrruuuurrrr..',
-  '..ssrruuuuurss..',
-  '..ssuuuuuuuuss..',
-  '...uuuuuuuuuu...',
-  '...uuuuuu.uuu...',
-  '..bbbb..bbbb....',
-  '.bbbb.....bbb...',
-];
-const SM_WALK2 = [
-  '................',
-  '.....rrrrrr.....',
-  '....rrrrrrrrr...',
-  '....bbbsssks....',
-  '...bsbsssssks...',
-  '...bsbbssssks...',
-  '...bbsssssss....',
-  '.....ssssss.....',
-  '...rrruurrr.....',
-  '..rrrruuuurrrr..',
-  '..ssrruuuuurss..',
-  '..ssuuuuuuuuss..',
-  '...uuuuuuuuuu...',
-  '....uuuuuuuu....',
-  '...bbbbbbbb.....',
-  '..bbbb..bbbb....',
-];
-const SM_WALK3 = [
-  '................',
-  '.....rrrrrr.....',
-  '....rrrrrrrrr...',
-  '....bbbsssks....',
-  '...bsbsssssks...',
-  '...bsbbssssks...',
-  '...bbsssssss....',
-  '.....ssssss.....',
-  '...rrruurrr.....',
-  '..rrrruuuurrrr..',
-  '..ssrruuuuurss..',
-  '..ssuuuuuuuuss..',
-  '...uuuuuuuuuu...',
-  '...uuuu.uuuu....',
-  '...bbbb.bbbb....',
-  '..bbb....bbb....',
-];
-const SM_JUMP = [
-  '................',
-  '.....rrrrrr.....',
-  '....rrrrrrrrr...',
-  '....bbbsssks....',
-  '...bsbsssssks...',
-  '...bsbbssssks...',
-  '...bbsssssss....',
-  '.....ssssss.....',
-  '..ss.rruurr.ss..',
-  '..ss.rruurr.ss..',
-  '...ssuuuuuuss...',
-  '....uuuuuuuu....',
-  '...uuuu..uuuu...',
-  '..uuuu....uuuu..',
-  '..bbbb....bbbb..',
-  '..bbb......bbb..',
-];
-
-/* ---- 大个子马里奥 16×32（面朝右） ---- */
-const BG_TOP = [
-  '................',
-  '......rrrrrr....',
-  '.....rrrrrrrrr..',
-  '....rrrrrrrrrrr.',
-  '....bbbssskss...',
-  '...bsbssssskss..',
-  '...bsbbsssssks..',
-  '...bbssssssss...',
-  '.....ssssssss...',
-  '......ssssss....',
-  '.....rrrrrrr....',
-  '...rrrrrrrrrrr..',
-  '..rrrrrrrrrrrr..',
-  '..rrrrruurrrrr..',
-  '.ssrrrruurrrrss.',
-  '.ssrruuuuuurrss.',
-  '.ssruuuuuuuurss.',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuyyuuuu...',
-  '...uuuuyyuuuu...',
-  '...uuuuuuuuuu...',
-];
-const BG_IDLE = BG_TOP.concat([
-  '...uuuu..uuuu...',
-  '...uuuu..uuuu...',
-  '..uuuu....uuuu..',
-  '..bbbb....bbbb..',
-  '.bbbbb....bbbbb.',
-  '.bbbb......bbbb.',
-  '.bbbb......bbbb.',
-  '..bbb......bbb..',
-]);
-const BG_WALK1 = BG_TOP.concat([
-  '...uuuu...uuuu..',
-  '...uuuu...uuuu..',
-  '..uuuu.....uuuu.',
-  '..bbbb.....bbbb.',
-  '.bbbbb.....bbbbb',
-  '.bbbb.......bbbb',
-  '..bbb.......bbb.',
-  '................',
-]);
-const BG_WALK2 = BG_TOP.concat([
-  '...uuuu..uuuu...',
-  '...uuuu..uuuu...',
-  '...uuuu..uuuu...',
-  '..bbbb....bbbb..',
-  '.bbbbb....bbbbb.',
-  '.bbbb......bbbb.',
-  '..bbb......bbb..',
-  '..bbb......bbb..',
-]);
-const BG_WALK3 = BG_TOP.concat([
-  '..uuuu...uuuu...',
-  '..uuuu...uuuu...',
-  '.uuuu.....uuuu..',
-  '.bbbb.....bbbb..',
-  '.bbbbb.....bbbbb',
-  '..bbbb......bbbb',
-  '..bbb.......bbb.',
-  '................',
-]);
-const BG_JUMP = [
-  '................',
-  '......rrrrrr....',
-  '.....rrrrrrrrr..',
-  '....rrrrrrrrrrr.',
-  '....bbbssskss...',
-  '...bsbssssskss..',
-  '...bsbbsssssks..',
-  '...bbssssssss...',
-  '.....ssssssss...',
-  '......ssssss....',
-  '.....rrrrrrr....',
-  '...rrrrrrrrrrr..',
-  '.ssrrrrrrrrrrss.',
-  '.ssrrrruurrrrss.',
-  '..srrrruurrrrs..',
-  '...rrruuuurrr...',
-  '....uuuuuuuu....',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuuyyuuuu...',
-  '...uuuuyyuuuu...',
-  '...uuuuuuuuuu...',
-  '...uuuu..uuuu...',
-  '...uuuu..uuuu...',
-  '..uuuu....uuuu..',
-  '..bbbb....bbbb..',
-  '.bbbbb....bbbbb.',
-  '.bbbb......bbbb.',
-  '..bbb......bbb..',
-  '................',
-];
-function buildFrames(map, pal) {
-  const out = {};
-  for (const k in map) out[k] = makeSprite(map[k], pal);
-  return out;
+function _spr(name, pal) { const d = SPRD[name]; return _paint(d.slice(2), pal || PAL, d[0], d[1]); }
+function _til(name) { const d = TILD[name]; return _paint(d.slice(2), PAL, d[0], d[1]); }
+function _mkMario(pal, pre, withDie) {
+  const set = {
+    idle: _spr(pre + 'idle', pal), walk1: _spr(pre + 'walk1', pal), walk2: _spr(pre + 'walk2', pal),
+    walk3: _spr(pre + 'walk3', pal), skid: _spr(pre + 'skid', pal), jump: _spr(pre + 'jump', pal),
+  };
+  if (withDie) set.die = _spr(pre + 'die', pal);
+  return set;
 }
-const SMALL_MAP = { idle: SM_IDLE, walk1: SM_WALK1, walk2: SM_WALK2, walk3: SM_WALK3, jump: SM_JUMP };
-const BIG_MAP = { idle: BG_IDLE, walk1: BG_WALK1, walk2: BG_WALK2, walk3: BG_WALK3, jump: BG_JUMP };
+
+/* 精灵：全部切自原版 NES 图集（16×16 / 16×32 / 16×24 / 8×8） */
 const SPR = {
-  small: buildFrames(SMALL_MAP, PAL_NORMAL),
-  big: buildFrames(BIG_MAP, PAL_NORMAL),
-  bigFire: buildFrames(BIG_MAP, PAL_FIRE),
+  small: _mkMario(PAL, 'sm_', true),
+  smallFire: _mkMario(PAL_FIRE, 'sm_', true),
+  big: _mkMario(PAL, 'big_', false),
+  bigFire: _mkMario(PAL_FIRE, 'big_', false),
+  goomba: [_spr('goomba1'), _spr('goomba2')], goombaFlat: _spr('goomba_flat'),
+  koopa: [_spr('koopa1'), _spr('koopa2')],
+  shell: _spr('shell'), shellLegs: _spr('shell_legs'),
+  mush: _spr('mush'),
+  flower: [_spr('flower0'), _spr('flower1'), _spr('flower2'), _spr('flower3')],
+  flag: _spr('flag'),
+  shrap: [_spr('shrap0'), _spr('shrap1'), _spr('shrap2'), _spr('shrap3')],
+  fire: [_spr('fire0'), _spr('fire1'), _spr('fire2'), _spr('fire3')],
 };
+SPR.big.die = SPR.small.die;
+SPR.bigFire.die = SPR.smallFire.die;
+
+/* 原版瓦片（16×16） */
+const TILE_IMG = {
+  ground: _til('ground'), bricks: _til('bricks'), hard: _til('hard'), chocolate: _til('chocolate'),
+  chance: [_til('chance1'), _til('chance2'), _til('chance3')],
+  coin: [_til('coin1'), _til('coin2'), _til('coin3')],
+  pipeTL: _til('pipeTL'), pipeTR: _til('pipeTR'), pipeL: _til('pipeL'), pipeR: _til('pipeR'),
+  finial: _til('finial'), pole: _til('pole'),
+  raw: {
+    bricks: _til('bricks'),
+    cloud11: _til('cloud11'), cloud12: _til('cloud12'), cloud13: _til('cloud13'),
+    cloud21: _til('cloud21'), cloud22: _til('cloud22'), cloud23: _til('cloud23'),
+    bush1: _til('bush1'), bush2: _til('bush2'), bush3: _til('bush3'),
+    hill_left: _til('hill_left'), hill_stains_right: _til('hill_stains_right'), hill_right: _til('hill_right'),
+    hill_top: _til('hill_top'), hill_stains_left: _til('hill_stains_left'),
+    tile_green: _til('tile_green'), tile_black: _til('tile_black'),
+    castle_top_closed: _til('castle_top_closed'), castle_top_open: _til('castle_top_open'),
+    castle_win_right: _til('castle_win_right'), castle_arch: _til('castle_arch'), castle_win_left: _til('castle_win_left'),
+  },
+};
+
+/* 按原版图块拼装图案（云 / 灌木 / 山 / 城堡） */
+function _compose(rows) {
+  const th = rows.length, tw = rows[0].length;
+  const c = document.createElement('canvas'); c.width = tw * 16; c.height = th * 16;
+  const g = c.getContext('2d');
+  for (let r = 0; r < th; r++) for (let q = 0; q < tw; q++) {
+    const nm = rows[r][q];
+    if (nm) g.drawImage(TILE_IMG.raw[nm], q * 16, r * 16);
+  }
+  return c;
+}
+const BG_IMG = {
+  cloud1: _compose([['cloud11', 'cloud12', 'cloud13'], ['cloud21', 'cloud22', 'cloud23']]),
+  cloud2: _compose([['cloud11', 'cloud12', 'cloud12', 'cloud13'], ['cloud21', 'cloud22', 'cloud22', 'cloud23']]),
+  bush1: _compose([['bush1', 'bush2', 'bush3']]),
+  bush2: _compose([['bush1', 'bush2', 'bush2', 'bush3']]),
+  hill1: _compose([[null, 'hill_top', null], ['hill_left', 'hill_stains_right', 'hill_right']]),
+  hill2: _compose([
+    [null, null, 'hill_top', null, null],
+    [null, 'hill_left', 'hill_stains_right', 'hill_right', null],
+    ['hill_left', 'hill_stains_right', 'tile_green', 'hill_stains_left', 'hill_right'],
+  ]),
+  castle: _compose([
+    [null, 'castle_top_open', 'castle_top_open', 'castle_top_open', null],
+    [null, 'castle_win_left', 'bricks', 'castle_win_right', null],
+    ['castle_top_open', 'castle_top_closed', 'castle_top_closed', 'castle_top_closed', 'castle_top_open'],
+    ['bricks', 'bricks', 'castle_arch', 'bricks', 'bricks'],
+    ['bricks', 'bricks', 'tile_black', 'bricks', 'bricks'],
+  ]),
+};
+
+/* HUD 白色小金币图标 8×8 */
+const HUD_COIN = (() => {
+  const rows = [
+    '..wwww..',
+    '.wwwwww.',
+    '.wwkkww.',
+    '.wwkkww.',
+    '.wwkkww.',
+    '.wwkkww.',
+    '.wwwwww.',
+    '..wwww..',
+  ];
+  const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+  const g = c.getContext('2d'); g.fillStyle = '#fcfcfc';
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (rows[y][x] === 'w') g.fillRect(x, y, 1, 1);
+  return c;
+})();
 
 /* ===================== 4. 关卡数据 ===================== */
 const ENEMY_SPAWNS = [
@@ -767,7 +748,7 @@ function breakBrick(tx, ty) {
   grid[ty][tx] = ' ';
   const cx = tx * TILE + 8, cy = ty * TILE + 8;
   const offs = [[-4, -4, -1.3, -6.2], [4, -4, 1.3, -6.2], [-4, 4, -1.0, -4.4], [4, 4, 1.0, -4.4]];
-  for (const [ox, oy, vx, vy] of offs) particles.push({ x: cx + ox, y: cy + oy, vx, vy, t: 0, life: 90, c: '#c84c0c' });
+  offs.forEach(([ox, oy, vx, vy], i) => particles.push({ x: cx + ox, y: cy + oy, vx, vy, t: 0, life: 90, c: '#c84c0c', shr: i }));
   addScore(50, cx, cy - 10);
   sfx.brk();
 }
@@ -1202,11 +1183,11 @@ function step() {
 /* ===================== 7. 渲染 ===================== */
 function px(g, x, y, w, h, color) { g.fillStyle = color; g.fillRect(x, y, w, h); }
 
-/* ---------- 背景装饰 ---------- */
+/* ---------- 背景装饰（原版云 / 山 / 灌木图块拼装，随镜头同步滚动） ---------- */
 const CLOUDS = [
-  { x: 8, y: 42, s: 1 }, { x: 26, y: 22, s: 2 }, { x: 50, y: 46, s: 1 }, { x: 72, y: 24, s: 2 },
-  { x: 98, y: 42, s: 1 }, { x: 120, y: 20, s: 2 }, { x: 142, y: 38, s: 1 }, { x: 165, y: 24, s: 2 },
-  { x: 190, y: 44, s: 1 }, { x: 205, y: 22, s: 2 },
+  { x: 8, y: 36, s: 1 }, { x: 26, y: 28, s: 2 }, { x: 50, y: 40, s: 1 }, { x: 72, y: 28, s: 2 },
+  { x: 98, y: 36, s: 1 }, { x: 120, y: 26, s: 2 }, { x: 142, y: 36, s: 1 }, { x: 165, y: 28, s: 2 },
+  { x: 190, y: 40, s: 1 }, { x: 205, y: 26, s: 2 },
 ];
 const HILLS = [
   { x: 1, s: 2 }, { x: 16, s: 1 }, { x: 36, s: 2 }, { x: 50, s: 1 }, { x: 66, s: 2 },
@@ -1217,191 +1198,42 @@ const BUSHES = [
   { x: 6, s: 1 }, { x: 20, s: 2 }, { x: 43, s: 1 }, { x: 59, s: 2 }, { x: 80, s: 1 },
   { x: 100, s: 2 }, { x: 118, s: 1 }, { x: 137, s: 2 }, { x: 155, s: 1 }, { x: 168, s: 2 }, { x: 188, s: 1 },
 ];
-
-function drawCloud(g, x, y, big) {
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  if (big) {
-    g.arc(x + 12, y + 14, 9, 0, Math.PI * 2);
-    g.arc(x + 24, y + 9, 11, 0, Math.PI * 2);
-    g.arc(x + 36, y + 14, 8, 0, Math.PI * 2);
-    g.rect(x + 8, y + 12, 32, 11);
-  } else {
-    g.arc(x + 8, y + 11, 7, 0, Math.PI * 2);
-    g.arc(x + 18, y + 8, 9, 0, Math.PI * 2);
-    g.arc(x + 27, y + 12, 6, 0, Math.PI * 2);
-    g.rect(x + 6, y + 11, 24, 8);
-  }
-  g.fill();
-  g.fillStyle = '#c4ecff';
-  g.fillRect(x + (big ? 8 : 6), y + (big ? 21 : 17), big ? 32 : 24, 2);
-}
-function drawHill(g, cx, big) {
-  const w = big ? 96 : 56, h = big ? 54 : 30;
-  g.fillStyle = '#00a800';
-  g.beginPath();
-  g.moveTo(cx - w / 2, GROUND_Y);
-  g.quadraticCurveTo(cx, GROUND_Y - h * 2.1, cx + w / 2, GROUND_Y);
-  g.closePath();
-  g.fill();
-  g.fillStyle = '#007c00';
-  if (big) {
-    px(g, cx - 10, GROUND_Y - 28, 5, 14, '#007c00');
-    px(g, cx + 7, GROUND_Y - 20, 5, 10, '#007c00');
-    px(g, cx - 3, GROUND_Y - 12, 4, 7, '#007c00');
-  } else {
-    px(g, cx - 5, GROUND_Y - 15, 4, 8, '#007c00');
-    px(g, cx + 3, GROUND_Y - 9, 4, 5, '#007c00');
-  }
-}
-function drawBush(g, x, big) {
-  g.fillStyle = '#18a818';
-  g.beginPath();
-  if (big) {
-    g.arc(x + 10, 200, 9, 0, Math.PI * 2);
-    g.arc(x + 24, 196, 11, 0, Math.PI * 2);
-    g.arc(x + 38, 200, 9, 0, Math.PI * 2);
-    g.rect(x + 6, 197, 36, 11);
-  } else {
-    g.arc(x + 7, 201, 7, 0, Math.PI * 2);
-    g.arc(x + 17, 198, 8, 0, Math.PI * 2);
-    g.arc(x + 27, 202, 6, 0, Math.PI * 2);
-    g.rect(x + 4, 199, 24, 9);
-  }
-  g.fill();
-  g.fillStyle = '#58d854';
-  g.fillRect(x + (big ? 20 : 14), big ? 188 : 192, big ? 6 : 4, 2);
-}
 function drawBackground(g, camX) {
   for (const c of CLOUDS) {
-    const x = Math.round(c.x * TILE - camX * 0.45);
-    if (x > -90 && x < VIEW_W + 90) drawCloud(g, x, c.y, c.s === 2);
+    const img = c.s === 2 ? BG_IMG.cloud2 : BG_IMG.cloud1;
+    const x = Math.round(c.x * TILE - camX);
+    if (x > -img.width && x < VIEW_W + 8) g.drawImage(img, x, c.y);
   }
   for (const h of HILLS) {
-    const x = Math.round(h.x * TILE - camX * 0.72);
-    if (x > -140 && x < VIEW_W + 140) drawHill(g, x, h.s === 2);
+    const img = h.s === 2 ? BG_IMG.hill2 : BG_IMG.hill1;
+    const x = Math.round(h.x * TILE - camX - img.width / 2);
+    if (x > -img.width && x < VIEW_W + 8) g.drawImage(img, x, GROUND_Y - img.height);
   }
   for (const b of BUSHES) {
+    const img = b.s === 2 ? BG_IMG.bush2 : BG_IMG.bush1;
     const x = Math.round(b.x * TILE - camX);
-    if (x > -90 && x < VIEW_W + 90) drawBush(g, x, b.s === 2);
+    if (x > -img.width && x < VIEW_W + 8) g.drawImage(img, x, GROUND_Y - img.height);
   }
 }
 
-/* ---------- 瓦片 ---------- */
-function drawGroundTile(g, x, y, top) {
-  px(g, x, y, 16, 16, '#c86424');
-  px(g, x, y + 14, 16, 2, '#7c3000');
-  px(g, x + 7, y + 4, 2, 10, '#7c3000');
-  px(g, x, y + 9, 7, 2, '#7c3000');
-  px(g, x + 9, y + 9, 7, 2, '#7c3000');
-  px(g, x + 2, y + 5, 4, 2, '#e88840');
-  px(g, x + 10, y + 5, 4, 2, '#e88840');
-  px(g, x + 2, y + 11, 4, 2, '#e88840');
-  px(g, x + 10, y + 11, 4, 2, '#e88840');
-  if (top) {
-    px(g, x, y, 16, 3, '#f8c878');
-    px(g, x, y + 3, 16, 1, '#7c3000');
-  }
-}
-function drawBrickTile(g, x, y) {
-  px(g, x, y, 16, 16, '#c05010');
-  px(g, x, y, 16, 2, '#f8a058');
-  px(g, x, y + 3, 16, 1, '#5a1e00');
-  px(g, x, y + 7, 16, 1, '#5a1e00');
-  px(g, x, y + 11, 16, 1, '#5a1e00');
-  px(g, x, y + 15, 16, 1, '#5a1e00');
-  px(g, x + 7, y, 1, 3, '#5a1e00');
-  px(g, x + 3, y + 4, 1, 3, '#5a1e00');
-  px(g, x + 11, y + 4, 1, 3, '#5a1e00');
-  px(g, x + 7, y + 8, 1, 3, '#5a1e00');
-  px(g, x + 3, y + 12, 1, 3, '#5a1e00');
-  px(g, x + 11, y + 12, 1, 3, '#5a1e00');
-  px(g, x, y + 4, 3, 1, '#f08040');
-  px(g, x + 4, y + 8, 3, 1, '#f08040');
-  px(g, x, y + 12, 3, 1, '#f08040');
-}
-const QMARK = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..'];
-function drawQuestionTile(g, x, y) {
-  const t = Math.floor(gameTime / 10) % 4;
-  const base = ['#e8a000', '#fcb800', '#fcd800', '#fcb800'][t];
-  px(g, x, y, 16, 16, '#7c3c00');
-  px(g, x + 1, y + 1, 14, 14, base);
-  px(g, x + 1, y + 1, 14, 2, '#ffe870');
-  px(g, x + 1, y + 1, 2, 14, '#ffe870');
-  px(g, x + 1, y + 13, 14, 2, '#a06000');
-  px(g, x + 13, y + 1, 2, 14, '#a06000');
-  px(g, x + 3, y + 3, 2, 2, '#7c3c00');
-  px(g, x + 11, y + 3, 2, 2, '#7c3c00');
-  px(g, x + 3, y + 11, 2, 2, '#7c3c00');
-  px(g, x + 11, y + 11, 2, 2, '#7c3c00');
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 6; c++) {
-      if (QMARK[r][c] === '#') {
-        g.fillStyle = '#7c3c00'; g.fillRect(x + 5 + c + 1, y + 4 + r + 1, 1, 1);
-      }
-    }
-  }
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 6; c++) {
-      if (QMARK[r][c] === '#') { g.fillStyle = '#ffffff'; g.fillRect(x + 5 + c, y + 4 + r, 1, 1); }
-    }
-  }
-}
-function drawUsedTile(g, x, y) {
-  px(g, x, y, 16, 16, '#5c2c00');
-  px(g, x + 1, y + 1, 14, 14, '#a8642c');
-  px(g, x + 1, y + 1, 14, 2, '#d09050');
-  px(g, x + 1, y + 1, 2, 14, '#d09050');
-  px(g, x + 1, y + 13, 14, 2, '#6c3810');
-  px(g, x + 13, y + 1, 2, 14, '#6c3810');
-  px(g, x + 4, y + 4, 8, 8, '#8c5020');
-  px(g, x + 4, y + 4, 8, 2, '#6c3810');
-}
-function drawHardTile(g, x, y) {
-  px(g, x, y, 16, 16, '#6c2c00');
-  px(g, x + 1, y + 1, 14, 14, '#c06828');
-  px(g, x + 1, y + 1, 14, 2, '#f0a050');
-  px(g, x + 1, y + 1, 2, 14, '#f0a050');
-  px(g, x + 1, y + 13, 14, 2, '#843c10');
-  px(g, x + 13, y + 1, 2, 14, '#843c10');
-  px(g, x + 4, y + 4, 8, 8, '#d88848');
-  px(g, x + 4, y + 4, 8, 2, '#843c10');
-  px(g, x + 4, y + 10, 8, 2, '#843c10');
-}
+/* ---------- 瓦片（原版 tiles：原动画节奏） ---------- */
+const Q_CYCLE = [0, 0, 1, 2, 1];
+const COIN_CYCLE = [0, 0, 1, 2, 1];
 function isPipeAt(tx, ty) {
   return ty >= 0 && ty < LEVEL_H && tx >= 0 && tx < LEVEL_W && grid[ty][tx] === 'p';
 }
 function drawPipeTile(g, tx, ty, sx, sy) {
   const top = !isPipeAt(tx, ty - 1);
   const left = !isPipeAt(tx - 1, ty);
-  const base = '#00a800', light = '#58d854', dark = '#005000', edge = '#003800';
-  if (top) {
-    const rx = left ? sx - 2 : sx;
-    px(g, rx, sy, 18, 8, base);
-    px(g, rx, sy, 18, 2, light);
-    px(g, rx, sy + 6, 18, 2, dark);
-    if (left) { px(g, rx, sy, 1, 8, edge); px(g, rx + 1, sy + 2, 2, 3, light); }
-    else { px(g, rx + 17, sy, 1, 8, edge); px(g, rx + 13, sy + 2, 2, 3, dark); }
-    px(g, sx, sy + 8, 16, 8, base);
-    if (left) { px(g, sx, sy + 8, 1, 8, edge); px(g, sx + 2, sy + 8, 3, 8, light); }
-    else { px(g, sx + 15, sy + 8, 1, 8, edge); px(g, sx + 10, sy + 8, 3, 8, dark); }
-  } else {
-    px(g, sx, sy, 16, 16, base);
-    if (left) { px(g, sx, sy, 1, 16, edge); px(g, sx + 2, sy, 3, 16, light); }
-    else { px(g, sx + 15, sy, 1, 16, edge); px(g, sx + 10, sy, 3, 16, dark); }
-  }
+  g.drawImage(top ? (left ? TILE_IMG.pipeTL : TILE_IMG.pipeTR) : (left ? TILE_IMG.pipeL : TILE_IMG.pipeR), sx, sy);
 }
-function drawCoin(g, cx, cy, t, big) {
-  const frame = Math.floor(t / 8) % 4;
-  const w = [10, 6, 2, 6][frame];
-  px(g, cx - w / 2 - 1, cy - 6, w + 2, 12, '#7c4a00');
-  px(g, cx - w / 2, cy - 5, w, 10, '#fcd800');
-  px(g, cx - w / 2, cy - 5, Math.max(1, Math.floor(w / 3)), 3, '#fff8b0');
-  if (w >= 6) px(g, cx - 1, cy - 3, 2, 6, '#c08000');
+function drawCoin(g, cx, cy, t) {
+  g.drawImage(TILE_IMG.coin[COIN_CYCLE[Math.floor(t / 8) % 5]], cx - 8, cy - 8);
 }
 function drawTiles(g, camX) {
   const tx0 = Math.max(0, Math.floor(camX / TILE));
   const tx1 = Math.min(LEVEL_W - 1, Math.floor((camX + VIEW_W) / TILE));
+  const qf = Q_CYCLE[Math.floor(gameTime / 10) % 5];
   for (let ty = 0; ty < LEVEL_H; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       const ch = grid[ty][tx];
@@ -1411,11 +1243,10 @@ function drawTiles(g, camX) {
       const bk = bumps.get(tx + ',' + ty);
       if (bk !== undefined) sy -= Math.round(Math.sin((Math.min(bk, 11) / 11) * Math.PI) * 6);
       switch (ch) {
-        case '#': drawGroundTile(g, sx, sy, ty === 13); break;
-        case 'B': drawBrickTile(g, sx, sy); break;
-        case '?': case 'M': drawQuestionTile(g, sx, sy); break;
-        case 'S': drawUsedTile(g, sx, sy); break;
-        case 'H': drawHardTile(g, sx, sy); break;
+        case '#': g.drawImage(TILE_IMG.ground, sx, sy); break;
+        case 'B': g.drawImage(TILE_IMG.bricks, sx, sy); break;
+        case '?': case 'M': g.drawImage(TILE_IMG.chance[qf], sx, sy); break;
+        case 'S': case 'H': g.drawImage(TILE_IMG.hard, sx, sy); break;
         case 'p': drawPipeTile(g, tx, ty, sx, sy); break;
         case 'c': drawCoin(g, sx + 8, sy + 8, gameTime); break;
       }
@@ -1423,79 +1254,35 @@ function drawTiles(g, camX) {
   }
 }
 
-/* ---------- 城堡 / 旗杆 ---------- */
+/* ---------- 城堡 / 旗杆（原版图块拼装） ---------- */
 function drawCastle(g, camX) {
-  const x = CASTLE_X - camX, base = GROUND_Y, top = base - 80;
-  if (x > VIEW_W + 12 || x + 92 < -12) return;
-  const brick = '#c84c0c', dark = '#8c3404', light = '#e87830';
-  /* 城堡主体 */
-  px(g, x + 4, top + 30, 72, 50, brick);
-  /* 下层城垛 */
-  for (let i = 0; i < 6; i++) px(g, x + 4 + i * 13, top + 22, 8, 8, brick);
-  /* 中央塔楼 */
-  px(g, x + 24, top, 32, 34, brick);
-  for (let i = 0; i < 3; i++) px(g, x + 24 + i * 12, top - 8, 8, 8, brick);
-  /* 砖缝 */
-  g.fillStyle = dark;
-  for (let yy = top + 36; yy < base; yy += 8) g.fillRect(x + 4, yy, 72, 1);
-  for (let yy = top + 8; yy < top + 34; yy += 8) g.fillRect(x + 24, yy, 32, 1);
-  for (let i = 0; i < 12; i++) { g.fillRect(x + 10 + (i % 3) * 4 + i * 5, top + 30 + (i % 4) * 8, 1, 6); }
-  /* 高光 */
-  px(g, x + 4, top + 30, 72, 2, light);
-  px(g, x + 24, top, 32, 2, light);
-  /* 拱门 */
-  px(g, x + 32, base - 24, 16, 24, '#000000');
-  px(g, x + 34, base - 28, 12, 4, '#000000');
-  px(g, x + 36, base - 30, 8, 2, '#000000');
-  /* 窗户 */
-  px(g, x + 10, top + 40, 8, 10, '#000000');
-  px(g, x + 62, top + 40, 8, 10, '#000000');
-  px(g, x + 28, top + 12, 6, 8, '#000000');
-  px(g, x + 46, top + 12, 6, 8, '#000000');
+  const x = CASTLE_X - camX;
+  if (x > VIEW_W + 96 || x + 80 < -8) return;
+  g.drawImage(BG_IMG.castle, x, GROUND_Y - 80);
 }
 function drawFlagpole(g, camX) {
-  const x = POLE_X - camX;
-  if (x < -32 || x > VIEW_W + 32) return;
   const bx = FLAG_TILE * TILE - camX;
-  /* 底座 */
-  px(g, bx, GROUND_Y - 16, 16, 16, '#6c2c00');
-  px(g, bx + 1, GROUND_Y - 15, 14, 14, '#c06828');
-  px(g, bx + 1, GROUND_Y - 15, 14, 2, '#f0a050');
-  px(g, bx + 1, GROUND_Y - 15, 2, 14, '#f0a050');
-  px(g, bx + 1, GROUND_Y - 3, 14, 2, '#843c10');
-  px(g, bx + 13, GROUND_Y - 15, 2, 14, '#843c10');
-  /* 旗杆 */
-  px(g, x - 1, 50, 2, 142, '#e8f8e8');
-  px(g, x - 1, 50, 1, 142, '#9cc09c');
-  /* 顶球 */
-  px(g, x - 4, 43, 8, 7, '#f8f8f8');
-  px(g, x - 3, 42, 6, 1, '#f8f8f8');
-  px(g, x - 3, 50, 6, 1, '#f8f8f8');
-  px(g, x - 3, 45, 2, 3, '#ffffff');
-  px(g, x + 1, 46, 2, 4, '#b8c8b8');
-  /* 旗子（三角旗，向左飘） */
+  if (bx < -32 || bx > VIEW_W + 48) return;
+  g.drawImage(TILE_IMG.hard, bx, GROUND_Y - 16);          /* 底座石块 */
+  for (let i = 0; i < 9; i++) g.drawImage(TILE_IMG.pole, bx, 48 + i * 16);
+  g.drawImage(TILE_IMG.finial, bx, 32);                   /* 顶球 */
   const fy = Math.round(flagY);
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.moveTo(x - 1, fy);
-  g.lineTo(x - 17, fy + 8);
-  g.lineTo(x - 1, fy + 16);
-  g.closePath();
-  g.fill();
-  px(g, x - 9, fy + 5, 4, 6, '#20a020');
-  px(g, x - 10, fy + 6, 6, 4, '#20a020');
-  px(g, x - 8, fy + 6, 2, 4, '#58d854');
+  g.drawImage(SPR.flag, bx - 8, fy);                      /* 三角旗挂在杆左侧 */
 }
 
 /* ---------- 玩家 ---------- */
 function drawPlayer(g, camX) {
   const p = player;
   if (p.hidden) return;
+  if (mode === 'dying') {
+    g.drawImage(SPR.small.die, Math.round(p.x - 2 - camX), Math.round(p.y + p.h - 16));
+    return;
+  }
   if (p.invuln > 0 && Math.floor(p.invuln / 3) % 2 === 0) return;
-  let set = p.power === 'small' ? SPR.small : (p.power === 'fire' ? SPR.bigFire : SPR.big);
+  const set = p.power === 'small' ? SPR.small : (p.power === 'fire' ? SPR.bigFire : SPR.big);
   let img;
-  if (mode === 'dying' || !p.onGround) img = set.jump;
-  else if (p.skidding) img = set.walk1;
+  if (!p.onGround) img = set.jump;
+  else if (p.skidding) img = set.skid;
   else if (Math.abs(p.vx) > 0.2) {
     const idx = Math.floor(p.walkTime / 3) % 3;
     img = idx === 0 ? set.walk1 : idx === 1 ? set.walk2 : set.walk3;
@@ -1514,140 +1301,61 @@ function drawPlayer(g, camX) {
   }
 }
 
-/* ---------- 敌人 ---------- */
-function drawGoomba(g, sx, sy, frame, squish) {
-  if (squish) {
-    px(g, sx + 1, sy + 8, 14, 6, '#a85c1c');
-    px(g, sx + 2, sy + 8, 12, 2, '#c07830');
-    px(g, sx + 4, sy + 11, 3, 2, '#ffffff');
-    px(g, sx + 9, sy + 11, 3, 2, '#ffffff');
-    px(g, sx + 5, sy + 11, 1, 2, '#000000');
-    px(g, sx + 10, sy + 11, 1, 2, '#000000');
-    return;
-  }
-  /* 蘑菇头身体 */
-  px(g, sx + 5, sy + 1, 6, 2, '#a85c1c');
-  px(g, sx + 3, sy + 3, 10, 2, '#a85c1c');
-  px(g, sx + 2, sy + 5, 12, 4, '#a85c1c');
-  px(g, sx + 1, sy + 9, 14, 4, '#b46824');
-  /* 脸 */
-  px(g, sx + 3, sy + 9, 10, 4, '#f8d8a8');
-  /* 眼睛 */
-  px(g, sx + 4, sy + 6, 3, 3, '#ffffff');
-  px(g, sx + 9, sy + 6, 3, 3, '#ffffff');
-  px(g, sx + 5, sy + 7, 1, 2, '#000000');
-  px(g, sx + 10, sy + 7, 1, 2, '#000000');
-  /* 怒眉 */
-  px(g, sx + 3, sy + 5, 4, 1, '#3a1c00');
-  px(g, sx + 9, sy + 5, 4, 1, '#3a1c00');
-  /* 脚 */
-  const off = frame ? 1 : 0;
-  px(g, sx + 1 + off, sy + 13, 5, 3, '#5a2c0a');
-  px(g, sx + 10 - off, sy + 13, 5, 3, '#5a2c0a');
-}
-function drawKoopa(g, sx, sy, frame) {
-  /* 头 */
-  px(g, sx + 9, sy + 1, 5, 5, '#f8d048');
-  px(g, sx + 12, sy + 2, 2, 2, '#ffffff');
-  px(g, sx + 13, sy + 2, 1, 2, '#000000');
-  px(g, sx + 9, sy + 5, 4, 3, '#f8d048');
-  /* 壳 */
-  px(g, sx + 2, sy + 7, 10, 10, '#20a020');
-  px(g, sx + 1, sy + 9, 12, 6, '#20a020');
-  px(g, sx + 4, sy + 8, 5, 4, '#58d854');
-  px(g, sx + 3, sy + 13, 9, 3, '#0c6c0c');
-  px(g, sx + 2, sy + 16, 10, 2, '#f8f0c0');
-  /* 脚 */
-  if (frame) {
-    px(g, sx + 1, sy + 20, 5, 3, '#f8d048');
-    px(g, sx + 10, sy + 19, 5, 4, '#f8d048');
-  } else {
-    px(g, sx + 2, sy + 19, 5, 4, '#f8d048');
-    px(g, sx + 9, sy + 20, 5, 3, '#f8d048');
-  }
-}
-function drawShell(g, sx, sy, frame) {
-  px(g, sx + 4, sy + 1, 8, 2, '#0c6c0c');
-  px(g, sx + 2, sy + 3, 12, 4, '#20a020');
-  px(g, sx + 1, sy + 7, 14, 5, '#20a020');
-  px(g, sx + 3, sy + 12, 10, 2, '#0c6c0c');
-  px(g, sx + 2, sy + 11, 12, 3, '#f8f0c0');
-  px(g, sx + 4, sy + 4, 5, 3, '#58d854');
-  if (frame) { px(g, sx + 6, sy + 6, 4, 4, '#0c6c0c'); px(g, sx + 7, sy + 7, 2, 2, '#58d854'); }
-  else px(g, sx + 5, sy + 7, 6, 2, '#0c6c0c');
-}
+/* ---------- 敌人（原版 Goomba / Koopa / 龟壳帧） ---------- */
 function drawEnemy(g, e, camX) {
   const sx = Math.round(e.x - 1 - camX);
   if (e.state === 'flip') {
     g.save();
     g.translate(sx, Math.round(e.y) + 16);
     g.scale(1, -1);
-    if (e.type === 'goomba') drawGoomba(g, 0, 0, 0, false);
-    else drawShell(g, 0, 0, 0);
+    if (e.type === 'goomba') g.drawImage(SPR.goomba[0], 0, 0);
+    else g.drawImage(SPR.shell, 0, -8);
     g.restore();
     return;
   }
   if (e.state === 'squish') {
-    drawGoomba(g, sx, Math.round(e.y + e.h - 16), 0, true);
+    g.drawImage(SPR.goombaFlat, sx, Math.round(e.y + e.h - 16));
     return;
   }
   const frame = Math.floor(gameTime / 8) % 2;
   if (e.type === 'goomba') {
-    drawGoomba(g, sx, Math.round(e.y - 2), frame, false);
+    g.drawImage(SPR.goomba[frame], sx, Math.round(e.y - 2));
   } else if (e.state === 'walk') {
-    drawKoopa(g, sx, Math.round(e.y - 2), frame);
+    g.drawImage(SPR.koopa[frame], sx, Math.round(e.y - 2));
   } else {
-    drawShell(g, sx, Math.round(e.y - 2), e.vx !== 0 ? Math.floor(gameTime / 4) % 2 : 0);
+    const sy = Math.round(e.y + e.h - 24);
+    if (e.state === 'shellSlide' && Math.floor(gameTime / 4) % 2) {
+      g.save(); g.translate(sx + 16, sy); g.scale(-1, 1); g.drawImage(SPR.shell, 0, 0); g.restore();
+    } else {
+      g.drawImage(SPR.shell, sx, sy);
+    }
   }
 }
 
 /* ---------- 道具 / 火球 / 粒子 ---------- */
-function drawMushroom(g, x, y) {
-  px(g, x + 4, y + 1, 8, 2, '#e52521');
-  px(g, x + 2, y + 3, 12, 3, '#e52521');
-  px(g, x + 1, y + 6, 14, 3, '#e52521');
-  px(g, x + 4, y + 3, 3, 3, '#ffffff');
-  px(g, x + 10, y + 5, 3, 2, '#ffffff');
-  px(g, x + 7, y + 6, 3, 2, '#ffffff');
-  px(g, x + 1, y + 8, 14, 1, '#a01010');
-  px(g, x + 3, y + 9, 10, 6, '#f8e0b0');
-  px(g, x + 3, y + 14, 10, 1, '#c8a070');
-  px(g, x + 5, y + 10, 2, 3, '#5a2c0a');
-  px(g, x + 9, y + 10, 2, 3, '#5a2c0a');
-}
-function drawFlower(g, x, y, frame) {
-  const p1 = frame ? '#f86018' : '#fcd800';
-  const p2 = frame ? '#fcd800' : '#f86018';
-  px(g, x + 7, y + 9, 2, 7, '#20a020');
-  px(g, x + 3, y + 11, 4, 2, '#20a020');
-  px(g, x + 9, y + 12, 4, 2, '#20a020');
-  px(g, x + 5, y + 1, 6, 3, p1);
-  px(g, x + 2, y + 3, 4, 4, p2);
-  px(g, x + 10, y + 3, 4, 4, p2);
-  px(g, x + 4, y + 6, 8, 3, p1);
-  px(g, x + 5, y + 3, 6, 5, '#ffffff');
-  px(g, x + 6, y + 4, 1, 2, '#000000');
-  px(g, x + 9, y + 4, 1, 2, '#000000');
-  px(g, x + 7, y + 6, 2, 1, '#f86018');
-}
 function drawItem(g, it, camX) {
   const sx = Math.round(it.x - camX), sy = Math.round(it.y);
-  if (it.type === 'mush') drawMushroom(g, sx, sy);
-  else drawFlower(g, sx, sy, Math.floor(gameTime / 8) % 2);
+  if (it.type === 'mush') g.drawImage(SPR.mush, sx, sy);
+  else g.drawImage(SPR.flower[Math.floor(gameTime / 6) % 4], sx, sy);
 }
 function drawFireball(g, f, camX) {
   const sx = Math.round(f.x - camX), sy = Math.round(f.y);
-  const fr = Math.floor(gameTime / 3) % 4;
-  px(g, sx + 1, sy + 1, 6, 6, '#f86018');
-  px(g, sx + 2, sy, 4, 2, '#f86018');
-  px(g, sx + 2, sy + 6, 4, 2, '#f86018');
-  px(g, sx + 2, sy + 2, 4, 4, '#fcd800');
-  px(g, sx + 3 + (fr % 2), sy + 3, 2, 2, '#ffffff');
+  g.drawImage(SPR.fire[Math.floor(gameTime / 3) % 4], sx, sy);
 }
 function drawParticles(g, camX) {
   for (const pt of particles) {
-    const s = pt.life > 40 ? 4 : 2;
-    px(g, Math.round(pt.x - camX), Math.round(pt.y), s, s, pt.c);
+    const sxp = Math.round(pt.x - camX), syp = Math.round(pt.y);
+    if (pt.shr !== undefined) {
+      /* 砖块碎片：原版 8×8 碎块，边飞边旋转 */
+      g.save();
+      g.translate(sxp + 4, syp + 4);
+      g.rotate(pt.t * 0.2 * (pt.shr % 2 ? -1 : 1));
+      g.drawImage(SPR.shrap[pt.shr], -4, -4);
+      g.restore();
+    } else {
+      const s = pt.life > 40 ? 4 : 2;
+      px(g, sxp, syp, s, s, pt.c);
+    }
   }
 }
 function drawCoinPops(g, camX) {
@@ -1655,26 +1363,21 @@ function drawCoinPops(g, camX) {
 }
 function drawPopups(g, camX) {
   for (const pop of popups) {
-    const w = pop.text.length * 6;
+    const w = pop.text.length * 8;
     drawText(g, pop.text, Math.round(pop.x - camX - w / 2), Math.round(pop.y), '#ffffff', '#000000', 1);
   }
 }
 
-/* ---------- HUD ---------- */
+/* ---------- HUD（原版 8×8 字库 + 原版布局坐标） ---------- */
 function drawHUD(g) {
-  drawText(g, 'MARIO', 24, 8, '#ffffff', '#000000');
-  drawText(g, pad(score, 6), 24, 17, '#ffffff', '#000000');
-  /* 金币小图标 */
-  px(g, 86, 17, 6, 1, '#7c4a00');
-  px(g, 84, 18, 10, 8, '#7c4a00');
-  px(g, 86, 26, 6, 1, '#7c4a00');
-  px(g, 86, 18, 4, 8, '#fcd800');
-  px(g, 87, 19, 1, 3, '#fff8b0');
-  drawText(g, 'x' + pad(coins, 2), 97, 17, '#ffffff', '#000000');
-  drawText(g, 'WORLD', 146, 8, '#ffffff', '#000000');
-  drawText(g, '1-1', 152, 17, '#ffffff', '#000000');
-  drawText(g, 'TIME', 208, 8, '#ffffff', '#000000');
-  drawText(g, pad(Math.ceil(timeLeft), 3), 214, 17, timeLeft < 100 ? '#fcd800' : '#ffffff', '#000000');
+  drawText(g, 'MARIO', 24, 8, '#ffffff', null);
+  drawText(g, pad(score, 6), 24, 16, '#ffffff', null);
+  g.drawImage(HUD_COIN, 88, 17);
+  drawText(g, '×' + pad(coins, 2), 96, 16, '#ffffff', null);
+  drawText(g, 'WORLD', 144, 8, '#ffffff', null);
+  drawText(g, '1-1', 152, 16, '#ffffff', null);
+  drawText(g, 'TIME', 200, 8, '#ffffff', null);
+  drawText(g, pad(Math.ceil(timeLeft), 3), 208, 16, timeLeft < 100 ? '#fcd800' : '#ffffff', null);
 }
 
 /* ---------- 总渲染 ---------- */
@@ -1686,8 +1389,8 @@ function render() {
   drawBackground(g, camX);
   drawCastle(g, camX);
   drawFlagpole(g, camX);
+  for (const it of items) if (!it.dead) drawItem(g, it, camX);   /* 道具从砖块后方冒出 */
   drawTiles(g, camX);
-  for (const it of items) if (!it.dead) drawItem(g, it, camX);
   for (const e of enemies) if (e.active && !e.dead) drawEnemy(g, e, camX);
   for (const f of fireballs) if (!f.dead) drawFireball(g, f, camX);
   if (player && !player.hidden) drawPlayer(g, camX);
@@ -1696,6 +1399,7 @@ function render() {
   drawPopups(g, camX);
   drawHUD(g);
 }
+
 /* ===================== 8. 输入 / 覆盖层 / 主循环 ===================== */
 const overlayEl = document.getElementById('overlay');
 const muteBtn = document.getElementById('muteBtn');
