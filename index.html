@@ -288,10 +288,10 @@
     <span><kbd>空格</kbd> / <kbd>↑</kbd> 跳跃</span>
     <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 发射攻击（火 / 冰 / 雷 / 镖）</span>
     <span><kbd>P</kbd> 暂停</span>
-    <span><kbd>1</kbd>–<kbd>8</kbd> 快速选关</span>
+    <span><kbd>1</kbd>–<kbd>8</kbd> 跳至世界起点</span>
     <span><kbd>M</kbd> 静音</span>
     <span><kbd>`</kbd> 开发者模式</span>
-    <span class="note">8 世界 32 关 · 同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
+    <span class="note">踩踏秒杀小怪 · 技能多段扣血显示血条 · 8 世界 32 关 · 同人致敬 · 非任天堂官方作品</span>
   </div>
 </div>
 <div id="toasts"></div>
@@ -947,7 +947,21 @@ function makeEnemies(spawns, plants) {
       rest: 36 + (p.x * 7) % 30, stay: 80, active: false, dead: false, flipDir: 1,
     });
   }
+  /* 敌人血量：踩踏一击必杀；技能弹体按伤害多次命中（Lv.1/4/7 技能伤害 1/2/3） */
+  const hpTable = { goomba: 2, koopa: 3, para: 3, flykoopa: 4, buzzy: 4, spiny: 3, hammer: 4, lakitu: 5, squid: 3, cheep: 2, piranha: 3, egg: 1, bullet: 2 };
+  for (const e of enemies) { if (!e.maxHp) { const hp = hpTable[e.type] || 2; e.hp = hp; e.maxHp = hp; } }
   return enemies;
+}
+/* 世界 4「巨人国」：地面小怪巨大化（1.45 倍体积、血量更高，踩踏仍一击必杀） */
+function makeGiantEnemy(e) {
+  if (!e || e.giant) return;
+  e.giant = true;
+  const bottom = e.y + e.h;
+  e.w = Math.round(e.w * 1.45);
+  e.h = Math.round(e.h * 1.45);
+  e.y = bottom - e.h;
+  e.hp = e.maxHp = (e.maxHp || 2) + 3;
+  if (e.type === 'koopa') e.vx *= 0.8;
 }
 
 function buildLevel1() {
@@ -1481,13 +1495,13 @@ const CLASSIC_LEVELS = [
   { world: '6-2', name: '冰封洞窟', base: 1, theme: 'ice' },
   { world: '6-3', name: '极光云道', base: 2, theme: 'ice' },
   { world: '6-4', name: '寒冰城堡', base: 6 },
-  { world: '7-1', name: '迷宫入口', base: 0 },
+  { world: '7-1', name: '管道要塞', base: 0 },
   { world: '7-2', name: '熔岩地宫', base: 4 },
-  { world: '7-3', name: '迷宫深处', base: 1 },
-  { world: '7-4', name: '迷宫城堡', base: 6 },
-  { world: '8-1', name: '黑暗边境', base: 4 },
+  { world: '7-3', name: '要塞深处', base: 1 },
+  { world: '7-4', name: '铁壁城堡', base: 6 },
+  { world: '8-1', name: '黑暗边境', base: 5 },
   { world: '8-2', name: '暗影地牢', base: 1 },
-  { world: '8-3', name: '熔岩回廊', base: 0 },
+  { world: '8-3', name: '熔岩回廊', base: 4, theme: 'castle' },
   { world: '8-4', name: '库巴最终城', base: 6 },
 ];
 const LEVEL_LIST = CLASSIC_LEVELS.map((m) => ({ world: m.world, name: m.name }));
@@ -1508,8 +1522,8 @@ function buildLevel(index = 0) {
   if (meta.theme) lv.theme = meta.theme;
   const w = parseInt(meta.world.split('-')[0], 10) || 1;
   if (meta.base === 6) {
-    /* 城堡关：每世界库巴血量递进（5~12），熔岩中追加熔岩泡 Podoboo */
-    if (lv.boss) lv.boss.hp = 4 + w;
+    /* 城堡关：每世界库巴血量递进（5~12，最终城 8-4 为 16），熔岩中追加熔岩泡 Podoboo */
+    if (lv.boss) lv.boss.hp = w === 8 ? 16 : 4 + w;
     const pods = [];
     (lv.lava || []).forEach((seg, k) => {
       if (k < Math.min(4, 1 + Math.ceil(w / 2))) pods.push({ x: (seg.x0 + seg.x1) / 2 - 0.45, y: 13, t: 'podoboo' });
@@ -1537,6 +1551,18 @@ function buildLevel(index = 0) {
       else extras.push({ x: pos[k], t: k % 2 ? 'koopa' : 'goomba' });
     }
     if (extras.length) lv.enemies = lv.enemies.concat(makeEnemies(extras, []));
+  }
+  /* 隐藏 V 藤蔓砖只在 1-1 保留：其余关一律还原为普通砖块，避免跳世界/8-3 空跳关面板 */
+  if (i !== 0 && lv.grid) {
+    for (const row of lv.grid) {
+      for (let x = 0; x < row.length; x++) if (row[x] === 'V') row[x] = 'B';
+    }
+  }
+  /* 世界 4 巨人国：全部地面栗子仔/乌龟巨大化 */
+  if (w === 4) {
+    for (const e of lv.enemies) {
+      if ((e.type === 'goomba' || e.type === 'koopa') && e.state === 'walk') makeGiantEnemy(e);
+    }
   }
   return lv;
 }
@@ -1724,6 +1750,20 @@ const BGM_TRACKS = {
       'G2', 0, 'G2', 0, 'C3', 0, 'G3', 0,
     ],
   },
+  boss: {
+    mel: [
+      'C5', 'E5', 'G5', 'C6', 'B5', 'G5', 'E5', 0,
+      'A4', 'C5', 'E5', 'A5', 'G5', 'E5', 'C5', 0,
+      'F4', 'A4', 'C5', 'F5', 'E5', 'C5', 'A4', 0,
+      'G4', 'B4', 'D5', 'G5', 'F5', 'D5', 'B4', 'G4',
+    ],
+    bass: [
+      'C3', 'C3', 0, 'C3', 'G2', 0, 'C3', 0,
+      'A2', 'A2', 0, 'A2', 'E3', 0, 'A2', 0,
+      'F2', 'F2', 0, 'F2', 'C3', 0, 'F2', 0,
+      'G2', 'G2', 0, 'G2', 'D3', 0, 'G2', 'G2',
+    ],
+  },
 };
 const BGM_MEL = BGM_TRACKS.overworld.mel;
 const BGM_BASS = BGM_TRACKS.overworld.bass;
@@ -1731,6 +1771,7 @@ let bgmOn = false, bgmStep = 0, bgmNextTime = 0, bgmTimer = null;
 const BGM_STEP = 0.135;
 function startBgm() {
   if (!actx) return;
+  if (!bgmOn) { bgmStep = 0; bgmNextTime = 0; }
   bgmOn = true;
   if (!bgmTimer) bgmTimer = setInterval(bgmTick, 45);
 }
@@ -1739,7 +1780,8 @@ function bgmTick() {
   if (!actx || !bgmOn || muted || !settings.bgm) return;
   try {
     if (bgmNextTime < actx.currentTime) bgmNextTime = actx.currentTime + 0.06;
-    const tr = BGM_TRACKS[currentTheme] || BGM_TRACKS.overworld;
+    const bossNow = mode === 'play' && levelMeta && levelMeta.boss && !(levelMeta.enemies || []).every((e) => e.type !== 'bowser' || e.dead);
+    const tr = (bossNow && BGM_TRACKS.boss) || BGM_TRACKS[currentTheme] || BGM_TRACKS.overworld;
     let guard = 0;
     while (bgmNextTime < actx.currentTime + 0.28 && guard++ < 8) {
       const i = bgmStep % 32;
@@ -1786,7 +1828,7 @@ const DIFF = {
   normal: { label: '普通', lives: 3, timeMul: 1, spd: 1 },
   hard: { label: '困难', lives: 2, timeMul: 0.9, spd: 1.15 },
 };
-let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true, devMode: false };
+let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true, devMode: false, reduceFx: false };
 try {
   const raw = JSON.parse(localStorage.getItem('super-mario-classic-settings') || '{}');
   if (raw && typeof raw === 'object') {
@@ -1796,6 +1838,7 @@ try {
     if (raw.difficulty && DIFF[raw.difficulty]) settings.difficulty = raw.difficulty;
     if (typeof raw.crt === 'boolean') settings.crt = raw.crt;
     if (typeof raw.devMode === 'boolean') settings.devMode = raw.devMode;
+    if (typeof raw.reduceFx === 'boolean') settings.reduceFx = raw.reduceFx;
   }
 } catch (err) {}
 function saveSettings() { try { localStorage.setItem('super-mario-classic-settings', JSON.stringify(settings)); } catch (err) {} }
@@ -1960,6 +2003,8 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   if (lv.boss) {
     const boss = makeBowser(lv.boss);
     if (lv.boss.hp) boss.hp = boss.maxHp = lv.boss.hp;
+    boss.variant = Math.floor(levelIndex / 4);
+    boss.world = boss.variant + 1;
     enemies = enemies.concat([boss]);
   }
   firebars = (lv.firebars || []).map((f) => ({
@@ -2175,6 +2220,8 @@ function collectTileCoins(p) {
 
 /* ---------- 道具 ---------- */
 const POWER_FORM = { flower: 'fire', fire: 'fire', fireflower: 'fire', iceflower: 'ice', ice: 'ice', thunderflower: 'thunder', thunder: 'thunder', boomflower: 'boom', boom: 'boom' };
+/* 当前世界的攻击等级上限：世界 1 上限 Lv.2，每通关一个世界 +1，世界 8 解锁 Lv.9（开发者模式不受限） */
+function atkLevelCap() { return Math.min(9, 2 + Math.floor(clamp(levelIndex, 0, 31) / 4)); }
 function applyPower(kind) {
   const p = player;
   const feet = p.y + p.h;
@@ -2192,7 +2239,9 @@ function applyPower(kind) {
     if (lv < 9) {
       const need = ATK_UP_NEED[lv - 1] || 2;
       const cur = clamp(p.atkCharge || 0, 0, need - 1) + 1;
-      if (cur >= need) {
+      const cap = atkLevelCap();
+      const worldNo = Math.floor(levelIndex / 4) + 1;
+      if (cur >= need && lv + 1 <= cap) {
         p.atkLv = lv + 1;
         p.atkCharge = 0;
         p.transform = 24;
@@ -2205,10 +2254,17 @@ function applyPower(kind) {
         if (p.atkLv >= 9) unlockAchv('atk9');
         addScore(2000, p.x + p.w / 2, p.y - 14);
         sfx.powerup();
+      } else if (cur >= need) {
+        /* 已到当前世界上限：同色花转化为分数，不再提前满级 */
+        p.atkCharge = need - 1;
+        addPopup(p.x + p.w / 2, p.y - 10, '上限 Lv.' + cap);
+        showToast('已达世界 ' + worldNo + ' 的等级上限 Lv.' + cap + ' · 通关本世界后解锁 Lv.' + (lv + 1));
+        addScore(500, p.x + p.w / 2, p.y - 4);
+        sfx.powerup();
       } else {
         p.atkCharge = cur;
         addPopup(p.x + p.w / 2, p.y - 10, cur + '/' + need);
-        showToast(ATK_NAMES[form] + ' 同色花充能 ' + cur + '/' + need + '（集满 ' + need + ' 朵升至 Lv.' + (lv + 1) + '）');
+        showToast(ATK_NAMES[form] + ' 同色花充能 ' + cur + '/' + need + '（世界 ' + worldNo + ' 上限 Lv.' + cap + '，集满 ' + need + ' 朵升至 Lv.' + (lv + 1) + '）');
         addScore(500, p.x + p.w / 2, p.y - 4);
         sfx.powerup();
       }
@@ -2382,10 +2438,14 @@ function spawnFx(key, x, y, opts) {
   return fx;
 }
 function addShake(mag, frames) {
+  if (settings && settings.reduceFx) return;
   if (frames > shakeT) shakeT = frames;
   if (mag > shakeMag) shakeMag = mag;
 }
-function addFlash(col, alpha, frames) { flashCol = col; flashMax = alpha; flashT = frames; flashT0 = Math.max(1, frames); }
+function addFlash(col, alpha, frames) {
+  if (settings && settings.reduceFx) { alpha *= 0.25; frames = Math.min(frames, 4); }
+  flashCol = col; flashMax = alpha; flashT = frames; flashT0 = Math.max(1, frames);
+}
 /* 命中/爆炸特效分派：等级越高爆炸越大、越炫、震屏越强 */
 function fxBurst(kind, lv, cx, cy, strong) {
   const big = strong ? 1.2 : 1;
@@ -2520,6 +2580,26 @@ function spawnShot(kind, lv, def, s, idx) {
     x = cx - w / 2; y = cy - h / 2;
     vx = (s.vx !== undefined ? s.vx : 4.2) * dir; vy = s.vy !== undefined ? s.vy : 2;
   }
+  /* 弹地球自动微调仰角：优先瞄准前方最近的可命中敌人，避免近距/中距从矮怪或乌龟头顶飞过 */
+  if (ex.mode === 'ball' && !ex.noGrav) {
+    const myx = x + w / 2;
+    let best = null, bestDist = 150;
+    for (const e of enemies) {
+      if (!hittable(e)) continue;
+      const ecx = e.x + e.w / 2;
+      const ahead = dir * (ecx - myx);
+      if (ahead < 2 || ahead > bestDist) continue;
+      if (Math.abs((e.y + e.h / 2) - (p.y + p.h / 2)) > 150) continue;
+      best = e; bestDist = ahead;
+    }
+    if (best) {
+      const t = clamp(bestDist / Math.max(1, Math.abs(vx)), 3, 22);
+      const y0 = y + h / 2;
+      const targetY = best.y + best.h / 2;
+      const pred = y0 + vy * t + 0.5 * (ex.grav !== undefined ? ex.grav : 0.35) * t * t;
+      vy += clamp((targetY - pred) / t, -3.2, 3.2);
+    }
+  }
   ex.spd = Math.abs(vx) || 3.4;
   return mkProj(kind, ex.style, x, y, w, h, vx, vy, ex);
 }
@@ -2548,14 +2628,51 @@ function shootFireball() {
 }
 function tryFreeze(e) {
   if (e.state === 'frozen') return false;
-  if (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa' || e.type === 'buzzy' || e.type === 'spiny' || e.type === 'lakitu' || e.type === 'hammer') {
-    if (e.state !== 'walk' && e.state !== 'fly') return false;
+  if (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa' || e.type === 'buzzy' || e.type === 'spiny' || e.type === 'lakitu' || e.type === 'hammer' || e.type === 'squid' || e.type === 'cheep') {
+    if (e.state !== 'walk' && e.state !== 'fly' && e.state !== 'swim') return false;
     e.state = 'frozen'; e.timer = 300; e.vx = 0; e.vy = 0;
     addScore(100, e.x + e.w / 2, e.y - 4);
     sfx.freeze();
     return true;
   }
   return false;
+}
+/* 统一扣血：技能每次命中按伤害扣血，未归零时弹出伤害数字与血条反馈；归零才击飞/击杀。
+   踩踏不走这里（直接秒杀）；冰冻中的敌人被技能击中直接碎裂。 */
+function damageEnemy(e, dmg, dir, ptsOverride) {
+  if (!e || e.dead) return false;
+  if (e.state === 'flip' || e.state === 'squish') return false;
+  if (e.type === 'bowser') {
+    if (e.state === 'boss') {
+      const d = Math.max(1, dmg | 0);
+      for (let k = 0; k < d; k++) if (e.state === 'boss') damageBowser(e);
+    }
+    return e.state !== 'boss';
+  }
+  if (e.state === 'frozen') {
+    defeatEnemy(e, dir || 1, 200);
+    return true;
+  }
+  if (!e.maxHp) { const hp = e.type === 'piranha' ? 3 : 2; e.hp = hp; e.maxHp = hp; }
+  if (e.hp === undefined) e.hp = e.maxHp;
+  const d = Math.max(1, dmg | 0);
+  e.hp -= d;
+  e.hurtT = 12;
+  if (e.hp > 0) {
+    addPopup(e.x + e.w / 2, e.y - 4, '-' + d + ' ' + e.hp + '/' + e.maxHp);
+    sfx.bump();
+    return false;
+  }
+  e.hp = 0;
+  const pts = ptsOverride || (e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : (e.type === 'piranha' ? 200 : 100));
+  if (e.type === 'piranha') {
+    e.state = 'flip'; e.vy = -5; e.vx = (dir || 1) * 0.8;
+    addScore(pts, e.x + e.w / 2, e.y - 4);
+    sfx.kick();
+    return true;
+  }
+  defeatEnemy(e, dir || 1, pts);
+  return true;
 }
 function endProj(f) {
   if (f.dead) return;
@@ -2608,7 +2725,7 @@ function thunderChain(f, ex, count, radius) {
     spawnFx('lclap', bx, by, { scale: 0.75, fps: 24 });
     addShake(1.8, 5);
     const fromLeft = bx < cx;
-    defeatEnemy(best, fromLeft ? -1 : 1, best.state === 'frozen' ? 200 : 100);
+    damageEnemy(best, Math.max(1, f.dmg || 1), fromLeft ? -1 : 1, best.state === 'frozen' ? 200 : 100);
     hitSet.add(best);
     cur = best;
     sfx.thunder();
@@ -2624,7 +2741,9 @@ function fireSplash(f, ex) {
     if (e.type === 'bowser' || e.type === 'piranha') continue;
     if (f.kind === 'fire' && e.type === 'buzzy') continue;   /* 刺甲龟防火 */
     if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
-    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) defeatEnemy(e, 1, e.state === 'frozen' ? 200 : 100);
+    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) {
+      damageEnemy(e, Math.max(1, f.dmg || 1), 1, e.state === 'frozen' ? 200 : 100);
+    }
   }
   spawnFx('exsmall', cx, cy, { scale: Math.max(1.0, rad / 24) });
   if (rad >= 30) { spawnFx('exbig', cx, cy, { scale: Math.min(1.4, rad / 34), fps: 24 }); spawnFx('exfw', cx, cy - 8, { scale: Math.min(1.25, rad / 40) }); }
@@ -2642,8 +2761,10 @@ function frostAround(f, ex) {
   for (const e of enemies) {
     if (e === ex || e.dead || !e.active) continue;
     if (e.type === 'bowser' || e.type === 'piranha') continue;
+    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
     if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) {
-      if (!tryFreeze(e) && (e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim')) defeatEnemy(e, 0.8, 100);
+      const killed = damageEnemy(e, Math.max(1, f.dmg || 1), e.x + e.w / 2 < cx ? -1 : 1, 100);
+      if (!killed) tryFreeze(e);
     }
   }
   spawnFx('isnow', cx, cy, { scale: Math.max(1.05, rad / 24) });
@@ -2704,11 +2825,13 @@ function castGlobal(kind, lv, def) {
     for (const e of enemies) {
       if (e.dead || !e.active) continue;
       if (e.type === 'bowser') { if (e.state === 'boss' && inViewX(e)) { damageBowser(e); addScore(100, e.x + e.w / 2, e.y - 6); } continue; }
-      if (!inViewX(e) || e.type === 'piranha') continue;
+      if (!inViewX(e)) continue;
+      if (e.type === 'piranha' && !piranhaExposed(e)) continue;
       if (e.state === 'frozen') continue;
+      if (e.type === 'piranha') { damageEnemy(e, 99, e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1, 200); continue; }
       if (tryFreeze(e)) continue;
       if (e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim') {
-        defeatEnemy(e, e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+        damageEnemy(e, 99, e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
       }
     }
     const gcx = p.x + p.w / 2, gcy = p.y + p.h / 2;
@@ -2722,14 +2845,14 @@ function castGlobal(kind, lv, def) {
     for (const e of enemies) {
       if (e.dead || !e.active) continue;
       if (e.type === 'bowser') { if (e.state === 'boss' && inViewX(e)) { damageBowser(e); addScore(100, e.x + e.w / 2, e.y - 6); } continue; }
-      if (!inViewX(e) || e.type === 'piranha') continue;
-      if (e.state === 'frozen') { defeatEnemy(e, 1, 200); continue; }
-      if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
-      const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
-      if (e.type === 'hammer') unlockAchv('hammer');
-      addScore(pts, e.x + e.w / 2, e.y - 4);
-      e.state = 'flip'; e.vy = -5.5; e.vx = (e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1) * 0.8;
-      for (let i = 0; i < 5; i++) particles.push({ x: e.x + e.w / 2 + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 2, vy: -1.5, t: 0, life: 14, c: i % 2 ? '#fcfcfc' : '#fcd800' });
+      if (!inViewX(e)) continue;
+      if (e.type === 'piranha' && !piranhaExposed(e)) continue;
+      if (e.type !== 'piranha' && e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
+      const dir = e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1;
+      const killed = damageEnemy(e, 99, dir);
+      if (killed) {
+        for (let i = 0; i < 5; i++) particles.push({ x: e.x + e.w / 2 + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 2, vy: -1.5, t: 0, life: 14, c: i % 2 ? '#fcfcfc' : '#fcd800' });
+      }
     }
     const tcx = p.x + p.w / 2, tcy = p.y + p.h / 2;
     spawnFx('lclap', tcx, tcy, { scale: 2.0, layer: 0, fps: 24, life: 16 });
@@ -2796,7 +2919,9 @@ function updateFireball(f) {
       if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
       const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
       if (d <= f.rr + 10 && d >= f.rr - 18) {
-        if (!tryFreeze(e)) defeatEnemy(e, e.x + e.w / 2 < cx ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+        if (e.state === 'frozen') continue;
+        const killed = damageEnemy(e, Math.max(1, f.dmg || 1), e.x + e.w / 2 < cx ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+        if (!killed) tryFreeze(e);
       }
     }
     return;
@@ -2896,9 +3021,8 @@ function updateFireball(f) {
       if (!aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 4)) continue;
       markHit(f, e);
       impactFx(f, e);
-      addScore(200, e.x + e.w / 2, e.y - 4);
-      e.state = 'flip'; e.vy = -5; e.vx = (f.dir || 1) * 0.8;
-      if (f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
+      damageEnemy(e, f.dmg || 1, f.dir || 1);
+      if (e.state === 'flip' && f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
       if (f.splash > 0) fireSplash(f, e);
       if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
@@ -2918,6 +3042,7 @@ function updateFireball(f) {
       markHit(f, e);
       impactFx(f, e);
       spawnFx('exsmall', e.x + e.w / 2, e.y + e.h / 2, { scale: 1.2 });
+      addPopup(e.x + e.w / 2, e.y - 4, '免疫!');
       sfx.bump();
       if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
@@ -2927,16 +3052,13 @@ function updateFireball(f) {
     markHit(f, e);
     impactFx(f, e);
     if (f.kind === 'ice') {
-      if (!tryFreeze(e)) defeatEnemy(e, f.dir || 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+      const killed = damageEnemy(e, f.dmg || 1, f.dir || 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+      if (!killed) tryFreeze(e);
       if (f.frost > 0) frostAround(f, e);
       if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
     }
-    const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
-    if (e.type === 'hammer') unlockAchv('hammer');
-    addScore(pts, e.x + e.w / 2, e.y - 4);
-    e.state = 'flip'; e.vy = -5.5; e.vx = (f.dir || 1) * 0.8;
-    sfx.kick();
+    damageEnemy(e, f.dmg || 1, f.dir || 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
     if (f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
     if (f.splash > 0) fireSplash(f, e);
     if (!keepAfterHit(f)) { endProj(f); return; }
@@ -3175,7 +3297,7 @@ function updatePiranha(e) {
   }
 }
 function defeatEnemy(e, dir, pts) {
-  if (e.dead) return;
+  if (e.dead || e.state === 'flip' || e.state === 'squish') return;
   e.state = 'flip'; e.vy = -5.2; e.vx = (dir || 0.8) * 0.8; e.timer = 0;
   addScore(pts || 100, e.x + e.w / 2, e.y - 6);
   if (e.type === 'hammer') unlockAchv('hammer');
@@ -3188,10 +3310,17 @@ function makeBowser(b) {
     type: 'bowser', x: b.x * TILE, y: GROUND_Y - 64, w: 30, h: 64, vx: -0.5, vy: 0,
     minX: b.minX * TILE, maxX: b.maxX * TILE, hp: 5, maxHp: 5, state: 'boss', timer: 0,
     flash: 0, fireCd: 70, jumpCd: 120, active: false, dead: false, flipDir: -1, grounded: true,
+    variant: 0, world: 1, wasGrounded: true,
   };
 }
+/* 库巴 8 世界变体：速度/跳跃/火球扇面逐世界强化，半血进入二阶段 */
 function updateBowser(e) {
   const spd = DIFF[settings.difficulty].spd || 1;
+  const v = e.variant || 0;
+  const phase2 = e.hp <= e.maxHp * 0.5;
+  const sp = (0.5 + v * 0.075) * spd * (phase2 ? 1.22 : 1);
+  if (Math.abs(e.vx) < 0.1) e.vx = -sp;
+  e.vx = (e.vx < 0 ? -1 : 1) * sp;
   e.x += e.vx;
   if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); e.flipDir = 1; }
   if (e.x + e.w > e.maxX) { e.x = e.maxX - e.w; e.vx = -Math.abs(e.vx); e.flipDir = -1; }
@@ -3201,16 +3330,37 @@ function updateBowser(e) {
   if (e.y + e.h >= GROUND_Y) { e.y = GROUND_Y - e.h; e.vy = 0; e.grounded = true; }
   const dx = (player.x + player.w / 2) - (e.x + e.w / 2);
   if (e.grounded) {
+    if (!e.wasGrounded && v >= 5) {
+      addShake(2.6 + v * 0.2, 10);
+      spawnFx('exbig', e.x + e.w / 2, GROUND_Y - 6, { scale: 0.9 + v * 0.05, fps: 28 });
+      for (let i = 0; i < 6; i++) particles.push({ x: e.x + e.w / 2 + (i - 2.5) * 9, y: GROUND_Y - 4, vx: (i - 2.5) * 0.55, vy: -1.8, t: 0, life: 16, c: i % 2 ? '#fcd800' : '#f86018' });
+    }
     e.jumpCd -= 1;
-    if (e.jumpCd <= 0 && Math.abs(dx) < 140) { e.vy = -6.4; e.jumpCd = 150 + Math.floor(Math.random() * 60); }
-    if (e.jumpCd < 0 && Math.random() < 0.01) e.jumpCd = 120;
+    if (e.jumpCd <= 0 && Math.abs(dx) < 150 + v * 8) {
+      e.vy = -(6.4 + (v >= 4 ? 0.5 : 0) + (phase2 ? 0.4 : 0));
+      e.jumpCd = Math.max(64, 155 - v * 9 - (phase2 ? 35 : 0)) + Math.floor(Math.random() * 30);
+    }
   }
+  e.wasGrounded = e.grounded;
   e.fireCd -= 1;
-  if (e.fireCd <= 0 && Math.abs(dx) < 250) {
+  if (e.fireCd <= 0 && Math.abs(dx) < 270) {
     const dir = dx < 0 ? -1 : 1;
-    bossFires.push({ x: e.x + e.w / 2 - 13, y: e.y + 24, w: 26, h: 8, vx: 1.9 * dir, t: 0, dead: false });
-    if (actx && !muted && settings.sfx) tone(320, 0.16, { slide: 120, vol: 0.12 });
-    e.fireCd = e.hp < 3 ? 80 : 100;
+    let fan = 1;
+    if (v === 0) fan = 1;
+    else if (v >= 6) fan = phase2 ? 5 : 3;
+    else if (v >= 3) fan = 3;
+    else fan = phase2 ? 3 : 1;
+    const fs = (1.9 + v * 0.055) * spd;
+    for (let k = 0; k < fan; k++) {
+      const ang = (k - (fan - 1) / 2) * 0.24;
+      bossFires.push({
+        x: e.x + e.w / 2 - 13, y: e.y + 24, w: 26, h: 8,
+        vx: Math.cos(ang) * fs * dir, vy: Math.sin(ang) * fs, t: 0, dead: false,
+      });
+    }
+    if (v >= 6 && phase2) addShake(1.8, 5);
+    if (actx && !muted && settings.sfx) tone(300 + v * 12, 0.16, { slide: 110, vol: 0.12 });
+    e.fireCd = Math.max(24, 88 - v * 5 - (phase2 ? 24 : 0));
   }
   if (e.flash > 0) e.flash--;
 }
@@ -3254,7 +3404,7 @@ function updateCannons() {
       c.timer = 150;
       enemies.push({
         type: 'bullet', x: c.x - 4, y: c.y + 10, w: 16, h: 14, vx: -1.6 * spd, vy: 0,
-        state: 'fly', timer: 0, active: true, dead: false, flipDir: 1,
+        state: 'fly', timer: 0, active: true, dead: false, flipDir: 1, hp: 2, maxHp: 2,
       });
       if (actx && !muted && settings.sfx) tone(140, 0.12, { slide: 70, vol: 0.13 });
     }
@@ -3279,7 +3429,9 @@ function updateBossFires() {
   for (const bf of bossFires) {
     bf.t += 1;
     bf.x += bf.vx;
-    if (bf.t > 260 || bf.x < camera.x - 40 || bf.x > camera.x + VIEW_W + 40) { bf.dead = true; continue; }
+    bf.y += bf.vy || 0;
+    if (bf.y < 4 || bf.y > GROUND_Y - 6) { bf.dead = true; continue; }
+    if (bf.t > 260 || bf.x < camera.x - 60 || bf.x > camera.x + VIEW_W + 60) { bf.dead = true; continue; }
     if (mode === 'play' && aabb(p.x + 2, p.y + 2, p.w - 4, p.h - 4, bf.x + 2, bf.y + 1, bf.w - 4, bf.h - 2)) {
       bf.dead = true; hurtPlayer();
     }
@@ -3321,7 +3473,7 @@ function updateEnemies() {
       const targetX = player.x + player.w / 2 - e.w / 2 + Math.sin(e.timer * 0.03) * 52;
       e.x += clamp(targetX - e.x, -1.0, 1.0);
       e.x = clamp(e.x, camera.x + 10, camera.x + VIEW_W - e.w - 10);
-      e.y = 34 + Math.sin(e.timer * 0.06) * 7;
+      e.y = 80 + Math.sin(e.timer * 0.06) * 9;
       e.throwT = (e.throwT || 0) - 1;
       const spinyCnt = enemies.filter((x) => x.type === 'spiny' && !x.dead).length;
       if (e.throwT <= 0 && spinyCnt < 5 && Math.abs((e.x + e.w / 2) - (player.x + player.w / 2)) < 220) {
@@ -3329,7 +3481,7 @@ function updateEnemies() {
         enemies.push({
           type: 'egg', x: e.x + e.w / 2 - 5, y: e.y + 16, w: 10, h: 10,
           vx: clamp((player.x - e.x) * 0.004, -0.8, 0.8), vy: -1.4,
-          state: 'egg', timer: 0, active: true, dead: false, flipDir: 1,
+          state: 'egg', timer: 0, active: true, dead: false, flipDir: 1, hp: 1, maxHp: 1,
         });
       }
       continue;
@@ -3344,7 +3496,7 @@ function updateEnemies() {
         if (enemies.filter((x) => x.type === 'spiny' && !x.dead).length < 6) {
           enemies.push({
             type: 'spiny', x: e.x, y: tyE * TILE - 14, w: 14, h: 14,
-            vx: -0.65 * DIFF[settings.difficulty].spd, vy: 0, state: 'walk', timer: 0, active: true, dead: false, flipDir: 1,
+            vx: -0.65 * DIFF[settings.difficulty].spd, vy: 0, state: 'walk', timer: 0, active: true, dead: false, flipDir: 1, hp: 3, maxHp: 3,
           });
         }
       }
@@ -3360,11 +3512,13 @@ function updateEnemies() {
     if (e.type === 'piranha' && e.state === 'plant') { updatePiranha(e); continue; }
     if (e.state === 'frozen') {
       e.timer--;
+      const aquatic = e.type === 'squid' || e.type === 'cheep';
       if (e.timer <= 0) {
-        e.state = (e.type === 'flykoopa' || e.type === 'lakitu') ? 'fly' : 'walk';
+        e.state = (e.type === 'flykoopa' || e.type === 'lakitu') ? 'fly' : (aquatic ? 'swim' : 'walk');
         e.vx = (e.flipDir || 1) * (e.type === 'para' || e.type === 'hammer' ? 1.1 : 0.85);
+        if (aquatic) { e.vx = e.type === 'squid' ? 0 : e.vx; e.vy = 0; e.timer = 0; }
         if (e.type === 'flykoopa') { e.baseY = e.y; e.timer = 0; }
-      } else {
+      } else if (!aquatic) {
         e.vy = Math.min(e.vy + 0.4, 7);
         e.y += e.vy;
         if (e.vy >= 0) {
@@ -3489,9 +3643,9 @@ function playerEnemyCollisions() {
     if (achv.stomps >= 10) unlockAchv('stomp10');
     if (achv.stomps >= 50) unlockAchv('stomp50');
   };
-  /* 原版踩踏连击：第 8 连开始奖励 1UP（最高连击翻倍至 1UP） */
+  /* 原版踩踏连击：每 8 连奖励 1UP（第 8、16、24… 连，其余按连击分数计） */
   const awardStomp = (e, y) => {
-    if (combo >= 7) {
+    if (combo >= 7 && (combo - 7) % 8 === 0) {
       lives += 1;
       addPopup(e.x + e.w / 2, y, '1UP');
       sfx.oneUp();
@@ -3583,6 +3737,7 @@ function playerEnemyCollisions() {
           addScore(e.type === 'squid' ? 200 : 100, e.x + e.w / 2, e.y - 4);
         } else {
           e.state = 'shell'; e.vx = 0; e.h = 14; e.y = bottom - 14;
+          e.w = 14; e.giant = false; e.hp = 1; e.maxHp = 1;
           awardStomp(e, e.y - 4);
         }
         addStomp();
@@ -4205,7 +4360,37 @@ function drawPlayer(g, camX) {
 }
 
 /* ---------- 敌人（原版 Goomba / Koopa / 龟壳帧） ---------- */
+function drawGiantEnemy(g, e, camX) {
+  const frame = Math.floor(gameTime / 8) % 2;
+  if (e.state === 'squish') {
+    const dw = 22, dh = 9;
+    g.drawImage(SPR.goombaFlat, Math.round(e.x + e.w / 2 - dw / 2 - camX), Math.round(e.y + e.h - dh), dw, dh);
+    return;
+  }
+  const isGoomba = e.type === 'goomba';
+  const img = isGoomba ? SPR.goomba[frame] : SPR.koopa[frame];
+  const baseH = isGoomba ? 14 : 22;
+  const sw = 16, sh = isGoomba ? 16 : 24;
+  const scale = e.h / baseH;
+  const dw = sw * scale, dh = sh * scale;
+  g.drawImage(img, Math.round(e.x + e.w / 2 - dw / 2 - camX), Math.round(e.y + e.h - dh), dw, dh);
+}
 function drawEnemy(g, e, camX) {
+  if (e.giant && (e.type === 'goomba' || e.type === 'koopa') && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'frozen' && e.state !== 'flip') {
+    drawGiantEnemy(g, e, camX);
+  } else {
+    _drawEnemy(g, e, camX);
+  }
+  /* 受伤血条：技能多段命中时显示剩余血量，踩踏/冰冻不显示 */
+  if (e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp && e.state !== 'flip' && e.state !== 'squish' && !e.dead) {
+    const bw = Math.max(14, Math.round(e.w));
+    const bx = Math.round(e.x + e.w / 2 - bw / 2 - camX), by = Math.round(e.y - 7);
+    px(g, bx - 1, by - 1, bw + 2, 4, '#000000');
+    const pct = e.hp / e.maxHp;
+    px(g, bx, by, Math.max(1, Math.round(bw * pct)), 2, pct > 0.5 ? '#7ce0fc' : '#fcd800');
+  }
+}
+function _drawEnemy(g, e, camX) {
   if (e.type === 'bowser') {
     const sx = Math.round(e.x - 1 - camX), sy = Math.round(e.y);
     if (e.flash > 0 && Math.floor(e.flash / 3) % 2 === 0) return;
@@ -4722,7 +4907,7 @@ function showToast(text) {
   toastsEl.appendChild(el);
   setTimeout(() => { try { el.remove(); } catch (err) {} }, 2600);
 }
-let settingsReturn = 'title', achvReturn = 'title';
+let settingsReturn = 'title', achvReturn = 'title', helpReturn = 'title';
 
 function leaderboardHtml(limit = 3) {
   if (!leaderboard.length) {
@@ -4760,10 +4945,11 @@ function setOverlay(kind, data = {}) {
       '</div>' +
       '<div class="level-select classic-grid">' + lvBtns + '</div>' +
       '<div class="btn-row">' +
+      '<button class="btn ghost small" data-action="open-help" type="button">📖 玩法说明</button>' +
       '<button class="btn ghost small" data-action="open-settings" type="button">⚙ 设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">🏆 成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
       '</div>' +
-      '<div class="tip">Enter / 空格 开始 · 1–8 快速选关 · 8 世界 32 关 · 每关自动记录速通用时 · 设置可调音量 / 难度 / CRT</div>' +
+      '<div class="tip">Enter / 空格 开始 · 1–8 跳至对应世界起点 · 8 世界 32 关 · 每关自动记录速通用时 · 设置可调音量/难度/CRT/减少震动</div>' +
       leaderboardHtml(3) +
       '</div>';
   } else if (kind === 'pause') {
@@ -4776,6 +4962,7 @@ function setOverlay(kind, data = {}) {
       '<button class="btn ghost" data-action="restart" type="button">重新开始</button>' +
       '</div>' +
       '<div class="btn-row">' +
+      '<button class="btn ghost small" data-action="open-help" type="button">📖 玩法说明</button>' +
       '<button class="btn ghost small" data-action="open-settings" type="button">⚙ 设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">🏆 成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
       '</div>' +
@@ -4793,13 +4980,32 @@ function setOverlay(kind, data = {}) {
       '<div class="set-row"><span>音效</span>' + seg('sfx', [[true, '开'], [false, '关']]) + '</div>' +
       '<div class="set-row"><span>难度</span>' + seg('difficulty', [['easy', '简单'], ['normal', '普通'], ['hard', '困难']]) + '</div>' +
       '<div class="set-row"><span>CRT 扫描线</span>' + seg('crt', [[true, '开'], [false, '关']]) + '</div>' +
+      '<div class="set-row"><span>减少震屏与闪白</span>' + seg('reduceFx', [[true, '开'], [false, '关']]) + '</div>' +
       '<div class="set-row"><span>开发者模式（作弊）</span>' + seg('devMode', [[true, '开'], [false, '关']]) + '</div>' +
       '</div>' +
       '<div class="tip">难度影响初始生命、倒计时与敌人速度 · 更改即时生效 · 开发者模式可用顶栏 🛠 或 ` 键快捷开关</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="close-settings" type="button">完成</button>' +
+      '<button class="btn ghost small" data-action="export-save" type="button">导出存档</button>' +
+      '<button class="btn ghost small" data-action="import-save" type="button">导入存档</button>' +
       '<button class="btn ghost small" data-action="reset-progress" type="button">清除关卡进度</button>' +
       '</div>' +
+      '</div>';
+  } else if (kind === 'help') {
+    html = '<div class="panel title-panel">' +
+      '<div class="kicker">HOW TO PLAY</div>' +
+      '<h2 class="panel-title">玩法说明</h2>' +
+      '<div class="story-box" style="max-width:min(540px,92vw);font-size:12.5px;line-height:1.7">' +
+      '<div>🎮 <b>操作</b>：←/→ 或 A/D 移动 · 空格/↑/W/Z 跳跃 · Shift/X 加速并发射攻击 · P/Esc 暂停 · M 静音 · ` 开发者模式</div>' +
+      '<div>👟 <b>踩踏 vs 技能</b>：小怪踩一下就死（刺刺龟背上有刺不能踩）；火焰/冰冻/雷电/回旋镖按<b>伤害</b>多段扣血——普通怪 2~3 血，刺甲龟/锤子龟 4 血，投蛋龟 5 血；命中会显示伤害数字、剩余血条，血量归零才击飞。</div>' +
+      '<div>🛡️ <b>刺甲龟 Buzzy</b>：免疫火焰（会弹出「免疫!」），请用冰冻/雷电/回旋镖或直接踩踏。</div>' +
+      '<div>❄️ <b>冰冻</b>：冰系会先扣血并冻结敌人，冻住的敌人再补一下（技能或踩踏）即碎。</div>' +
+      '<div>🌸 <b>同色花升级</b>：同形态再吃同色花累积充能，Lv.1→9 依次需 2/2/2/2/3/3/3/4 朵。每个世界有等级上限：世界 1 上限 Lv.2、世界 2 上限 Lv.3……世界 8 解锁 Lv.9；到达上限后再吃花转为分数。</div>' +
+      '<div>💔 <b>受击/阵亡</b>：攻击形态受击或阵亡只降 1 级并保留形态（充能清零）；Lv.1 再受击/阵亡才退回小马里奥。</div>' +
+      '<div>🔥 <b>连续踩踏</b>：第 8、16、24… 连各奖励 1UP；1-1 隐藏 V 砖顶出藤蔓可跳关；每个世界库巴招式与血量不同，8-4 最终战为 16 血三阶段火力。</div>' +
+      '<div>💾 <b>存档</b>：设置里可导出/导入 JSON 存档（进度、成就、设置），网页版与桌面版各自独立存储。</div>' +
+      '</div>' +
+      '<div class="btn-row"><button class="btn" data-action="close-help" type="button">知道了</button></div>' +
       '</div>';
   } else if (kind === 'achv') {
     const items = ACHV_DEFS.map((a) => {
@@ -4818,7 +5024,7 @@ function setOverlay(kind, data = {}) {
     const nextLv = finalLevel ? null : LEVEL_LIST[levelIndex + 1];
     const isCastleStage = cur.world.endsWith('-4');
     const storyHtml = finalLevel
-      ? '<div class="story-box">👑 碧奇公主：「谢谢你，马里奥！你拯救了蘑菇王国，8 世界 32 关的冒险圆满结束！」</div>'
+      ? '<div class="story-box">🌉 库巴坠入熔岩，吊桥轰然崩塌，8 世界 32 关的冒险迎来终章！<br>👑 碧奇公主：「谢谢你，马里奥！你拯救了蘑菇王国！」</div>'
       : (isCastleStage ? '<div class="story-box">🍄 奇诺比奥：「谢谢你，马里奥！但公主在另一座城堡！」</div>' : '');
     html = '<div class="panel">' +
       '<div class="kicker">' + cur.world + ' COURSE CLEAR</div>' +
@@ -4854,7 +5060,7 @@ function setOverlay(kind, data = {}) {
       '<div class="tip">' + (dests.length ? '选择要前往的世界起点（将直接解锁并记录「跳关大师」成就）' : '已抵达最终世界，无需再跳关') + '</div>' +
       '<div class="level-select">' + btns + '</div>' +
       '<div class="btn-row">' +
-      '<button class="btn ghost small" data-action="warp-cancel" type="button">留在 ' + cur.world + ' 继续</button>' +
+      '<button class="btn' + (dests.length ? ' ghost small' : '') + '" data-action="warp-cancel" type="button">' + (dests.length ? '留在 ' + cur.world + ' 继续' : '返回游戏') + '</button>' +
       '</div>' +
       '</div>';
   } else if (kind === 'gameover') {
@@ -4894,7 +5100,12 @@ overlayEl.addEventListener('click', (e) => {
     doWarp(Number.isFinite(lvl) ? lvl : 3);
   } else if (action === 'warp-cancel') closeWarp();
   else if (action === 'resume') togglePause(false);
-  else if (action === 'open-settings') {
+  else if (action === 'open-help') {
+    helpReturn = overlayKind === 'pause' ? 'pause' : 'title';
+    setOverlay('help');
+  } else if (action === 'close-help') {
+    setOverlay(helpReturn);
+  } else if (action === 'open-settings') {
     settingsReturn = overlayKind === 'pause' ? 'pause' : 'title';
     setOverlay('settings');
   } else if (action === 'open-achv') {
@@ -4904,6 +5115,47 @@ overlayEl.addEventListener('click', (e) => {
     setOverlay(settingsReturn);
   } else if (action === 'close-achv') {
     setOverlay(achvReturn);
+  } else if (action === 'export-save') {
+    const data = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('super-mario-classic') === 0) data[k] = localStorage.getItem(k);
+      }
+    } catch (err) {}
+    try {
+      const blob = new Blob([JSON.stringify({ game: 'super-mario-classic', version: 1, savedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'super-mario-classic-save.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (err) {} a.remove(); }, 800);
+      showToast('已导出存档 JSON 文件（含进度 / 成就 / 设置）');
+    } catch (err) { showToast('导出失败：当前环境不支持下载文件'); }
+  } else if (action === 'import-save') {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const j = JSON.parse(String(rd.result || '{}'));
+          const d = j && j.data && typeof j.data === 'object' ? j.data : j;
+          let n = 0;
+          for (const k of Object.keys(d || {})) {
+            if (k.indexOf('super-mario-classic') === 0 && typeof d[k] === 'string') { localStorage.setItem(k, d[k]); n++; }
+          }
+          if (!n) throw new Error('empty');
+          showToast('已导入 ' + n + ' 项存档数据，正在重新载入…');
+          setTimeout(() => { try { location.reload(); } catch (err) {} }, 600);
+        } catch (err) { showToast('导入失败：不是有效的存档文件'); }
+      };
+      rd.readAsText(f);
+    };
+    inp.click();
   } else if (action === 'reset-progress') {
     progress = { unlocked: 0, cleared: [] };
     saveProgress();
@@ -4912,7 +5164,7 @@ overlayEl.addEventListener('click', (e) => {
   } else if (action.startsWith('set-')) {
     const key = action.slice(4);
     const v = btn.dataset.val;
-    if (key === 'bgm' || key === 'sfx' || key === 'crt' || key === 'devMode') settings[key] = v === 'true';
+    if (key === 'bgm' || key === 'sfx' || key === 'crt' || key === 'devMode' || key === 'reduceFx') settings[key] = v === 'true';
     else if (key === 'difficulty') { if (DIFF[v]) settings.difficulty = v; }
     saveSettings();
     applySettings();
@@ -4932,7 +5184,7 @@ overlayEl.addEventListener('input', onVolInput);
 overlayEl.addEventListener('change', onVolInput);
 function confirmOverlay() {
   ensureAudio();
-  if (overlayKind === 'settings' || overlayKind === 'achv') return;
+  if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help') return;
   if (overlayKind === 'title') startNewRun(0);
   else if (overlayKind === 'gameover') startNewRun(levelIndex);
   else if (overlayKind === 'clear') {
@@ -4969,6 +5221,8 @@ setBtn.addEventListener('click', () => {
     setOverlay('settings');
   } else if (overlayKind === 'settings' || overlayKind === 'achv') {
     setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn);
+  } else if (overlayKind === 'help') {
+    setOverlay(helpReturn);
   } else if (mode === 'play' && !paused) {
     paused = true; resetInput(); stopBgm(); setOverlay('pause');
   }
@@ -5169,6 +5423,7 @@ function pollGamepad() {
     ensureAudio();
     if (overlayKind === 'title' || overlayKind === 'gameover' || overlayKind === 'clear') confirmOverlay();
     else if (overlayKind === 'settings' || overlayKind === 'achv') setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn);
+    else if (overlayKind === 'help') setOverlay(helpReturn);
     else if (overlayKind === 'pause') togglePause(false);
     else if (mode === 'play') togglePause(true);
   }
@@ -5185,9 +5440,9 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyP' || code === 'Escape') {
     if (e.repeat) return;
     if (overlayKind === 'title') return;
-    if (overlayKind === 'settings' || overlayKind === 'achv') {
+    if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help') {
       e.preventDefault();
-      setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn);
+      setOverlay(overlayKind === 'settings' ? settingsReturn : overlayKind === 'help' ? helpReturn : achvReturn);
       return;
     }
     if (overlayKind === 'warp') { e.preventDefault(); closeWarp(); return; }
@@ -5204,13 +5459,14 @@ window.addEventListener('keydown', (e) => {
     if (overlayKind) { e.preventDefault(); confirmOverlay(); }
     return;
   }
-  if (overlayKind === 'title' && /^Digit[1-9]$/.test(code)) {
-    const idx = parseInt(code.slice(5), 10) - 1;
+  if (overlayKind === 'title' && /^Digit[1-8]$/.test(code)) {
+    const worldIdx = parseInt(code.slice(5), 10) - 1;
+    const idx = worldIdx * 4;
     if (idx >= 0 && idx < LEVEL_LIST.length) {
       if (!e.repeat) {
         e.preventDefault(); ensureAudio();
         if (isUnlocked(idx)) startNewRun(idx);
-        else showToast('通关上一关后解锁这一关');
+        else showToast('通关到世界 ' + (worldIdx + 1) + ' 后解锁该世界起点');
       }
       return;
     }
@@ -5330,7 +5586,7 @@ window.__MARIO__ = {
       };
     },
     tile(tx, ty) { return (ty >= 0 && ty < LEVEL_H && tx >= 0 && tx < LEVEL_W) ? grid[ty][tx] : ''; },
-    enemies() { return enemies.filter((e) => !e.dead).map((e) => ({ t: e.type, x: +e.x.toFixed(1), y: +e.y.toFixed(1), vx: +e.vx.toFixed(2), state: e.state, active: e.active })); },
+    enemies() { return enemies.filter((e) => !e.dead).map((e) => ({ t: e.type, x: +e.x.toFixed(1), y: +e.y.toFixed(1), vx: +e.vx.toFixed(2), state: e.state, active: e.active, hp: e.hp, maxHp: e.maxHp, giant: !!e.giant, variant: e.variant })); },
     items() { return items.filter((i) => !i.dead).map((i) => ({ t: i.type, x: +i.x.toFixed(1), y: +i.y.toFixed(1), vx: +i.vx.toFixed(2), vy: +i.vy.toFixed(2), emerge: i.emerge })); },
     platforms() { return platforms.map((p) => ({ x: +p.x.toFixed(1), y: +p.y.toFixed(1), w: p.w, dx: +p.dx.toFixed(2), dy: +p.dy.toFixed(2) })); },
     leaderboard() { return leaderboard.map((r) => ({ ...r })); },
