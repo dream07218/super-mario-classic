@@ -148,6 +148,8 @@
   #devPanel.collapsed .t-mini { display: inline; }
   .dev-body { display: flex; flex-direction: column; gap: 4px; }
   .dev-toggles, .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .dev-grid.dev-lv { grid-template-columns: repeat(3, 1fr); }
+  .dev-grid.dev-lv button { text-align: center; padding: 3px 1px; }
   .dev-tog, .dev-grid button {
     font-family: inherit; font-size: 10.5px; padding: 3px 4px; border-radius: 5px; border: 1px solid #4b5aa8;
     background: #1a2148; color: #c6cffa; cursor: pointer; white-space: nowrap; touch-action: manipulation;
@@ -234,9 +236,22 @@
           <button data-dev="p-ice" type="button">冰冻形态</button>
           <button data-dev="p-thunder" type="button">雷电形态</button>
           <button data-dev="p-boom" type="button">回旋镖形态</button>
-          <button data-dev="fire-max" type="button">火焰满级</button>
           <button data-dev="star" type="button">⭐ 无敌星</button>
           <button data-dev="clear-enemies" type="button">💥 清空敌人</button>
+        </div>
+        <div class="dev-sec">攻击升级（当前形态 · 1-9 级）</div>
+        <div class="dev-grid dev-lv">
+          <button data-dev="atk-1" type="button">Lv.1</button>
+          <button data-dev="atk-2" type="button">Lv.2</button>
+          <button data-dev="atk-3" type="button">Lv.3</button>
+          <button data-dev="atk-4" type="button">Lv.4</button>
+          <button data-dev="atk-5" type="button">Lv.5</button>
+          <button data-dev="atk-6" type="button">Lv.6</button>
+          <button data-dev="atk-7" type="button">Lv.7</button>
+          <button data-dev="atk-8" type="button">Lv.8</button>
+          <button data-dev="atk-9" type="button">Lv.9</button>
+          <button data-dev="atk-next" type="button">升 1 级 ↑</button>
+          <button data-dev="atk-max" type="button">满级 Lv.9</button>
         </div>
         <div class="dev-sec">资源</div>
         <div class="dev-grid">
@@ -1507,6 +1522,7 @@ const ACHV_DEFS = [
   { id: 'w1', icon: '🍄', name: '世界 1 制霸', desc: '通关 1-3 云端赛道' },
   { id: 'fire', icon: '🔥', name: '火力全开', desc: '获得火焰花' },
   { id: 'fire3', icon: '☄️', name: '烈焰风暴', desc: '把火焰形态升级到 Lv.3' },
+  { id: 'atk9', icon: '🌋', name: '登峰造极', desc: '把任一攻击形态升到 Lv.9' },
   { id: 'ice', icon: '❄️', name: '冰封千里', desc: '获得冰冻花' },
   { id: 'thunder', icon: '⚡', name: '雷霆万钧', desc: '获得雷电花' },
   { id: 'boom', icon: '🪃', name: '回旋大师', desc: '获得回旋镖花' },
@@ -1609,7 +1625,7 @@ function makePlayer(startX) {
     x: startX, y: GROUND_Y - 16, w: 12, h: 16, vx: 0, vy: 0, prevY: GROUND_Y - 16,
     onGround: true, facing: 1, power: 'small', invuln: 0, transform: 0,
     jumping: false, coyote: 0, skidding: false, walkTime: 0, hidden: false,
-    star: 0, ride: null, fireLv: 1,
+    star: 0, ride: null, atkLv: 1, shootCd: 0,
   };
 }
 const isBig = (p) => p.power !== 'small';
@@ -1624,7 +1640,7 @@ function saveBest() {
 function resetLevel(fromCheckpoint, keepPower = false) {
   const lv = buildLevel(levelIndex);
   const carry = keepPower && player && player.power !== 'small' ? player.power : 'small';
-  const carryFireLv = carry === 'fire' ? clamp(player.fireLv || 1, 1, 3) : 1;
+  const carryAtkLv = ATK_DEFS[carry] ? clamp(player.atkLv || 1, 1, 9) : 1;
   levelMeta = lv;
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms;
   if (lv.boss) enemies = enemies.concat([makeBowser(lv.boss)]);
@@ -1644,7 +1660,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
   if (carry !== 'small') { player.power = carry; player.h = 28; player.y = GROUND_Y - 28; }
-  if (carry === 'fire') player.fireLv = carryFireLv;
+  if (ATK_DEFS[carry]) player.atkLv = carryAtkLv;
   camera.x = clamp(startPx - 96, 0, MAX_CAM_X);
   timeLeft = Math.round((lv.time || 400) * DIFF[settings.difficulty].timeMul); timeBonus = 0; combo = 0;
   paused = false; mode = 'play';
@@ -1788,7 +1804,10 @@ function doWarp(idx) {
   showToast('🌱 跳关成功 → ' + LEVEL_LIST[idx].world + ' ' + LEVEL_LIST[idx].name);
 }
 function spawnPowerup(tx, ty, forcedType) {
-  const type = forcedType || (player.power === 'small' ? 'mush' : 'flower');
+  /* 与当前攻击形态同色的花：用于升级；M 块还会根据持有形态产对应花，方便一路升到 Lv.9 */
+  const pf = player.power;
+  const sameForm = ATK_DEFS[pf] ? pf + 'flower' : null;
+  const type = forcedType || (pf === 'small' ? 'mush' : (sameForm || 'flower'));
   items.push({ type, x: tx * TILE, y: ty * TILE, w: 16, h: 16, vx: 0, vy: 0, emerge: 16, dead: false });
   sfx.appear();
 }
@@ -1834,55 +1853,47 @@ function collectTileCoins(p) {
 }
 
 /* ---------- 道具 ---------- */
+const POWER_FORM = { flower: 'fire', fire: 'fire', iceflower: 'ice', ice: 'ice', thunderflower: 'thunder', thunder: 'thunder', boomflower: 'boom', boom: 'boom' };
 function applyPower(kind) {
   const p = player;
   const feet = p.y + p.h;
   if (kind === 'mush') {
     if (p.power === 'small') { p.power = 'big'; p.h = 28; p.y = feet - 28; p.transform = 24; }
-  } else if (kind === 'iceflower' || kind === 'ice') {
-    if (p.power === 'small') { p.power = 'ice'; p.h = 28; p.y = feet - 28; }
-    else p.power = 'ice';
-    p.fireLv = 1;
-    p.transform = 24;
-    unlockAchv('ice');
-  } else if (kind === 'thunderflower' || kind === 'thunder') {
-    if (p.power === 'small') { p.power = 'thunder'; p.h = 28; p.y = feet - 28; }
-    else p.power = 'thunder';
-    p.fireLv = 1;
-    p.transform = 24;
-    unlockAchv('thunder');
-    showToast('⚡ 雷电形态：发射穿透闪电，可连锁电击附近敌人');
-  } else if (kind === 'boomflower' || kind === 'boom') {
-    if (p.power === 'small') { p.power = 'boom'; p.h = 28; p.y = feet - 28; }
-    else p.power = 'boom';
-    p.fireLv = 1;
-    p.transform = 24;
-    unlockAchv('boom');
-    showToast('🪃 回旋镖形态：回旋镖飞出后会折返，可反复命中');
-  } else {
-    /* 火焰花：已经是火焰形态时改为升级火焰等级（Lv.1 → Lv.2 → Lv.3） */
-    if (p.power === 'fire') {
-      const lv = clamp(p.fireLv || 1, 1, 3);
-      if (lv < 3) {
-        p.fireLv = lv + 1;
-        p.transform = 24;
-        addPopup(p.x + p.w / 2, p.y - 10, 'FIRE LV' + p.fireLv);
-        showToast(p.fireLv === 2 ? '🔥 火焰升级 Lv.2：大火球可穿透 2 个敌人，同屏 3 发' : '🔥 火焰升级 Lv.3：三向烈焰 + 穿透 + 溅射，同屏 5 发');
-        if (p.fireLv >= 3) unlockAchv('fire3');
-        addScore(2000, p.x + p.w / 2, p.y - 14);
-        sfx.powerup();
-        return;
-      }
-      addScore(1000, p.x + p.w / 2, p.y - 4);
+    addScore(1000, p.x + p.w / 2, p.y - 4);
+    sfx.powerup();
+    return;
+  }
+  const form = POWER_FORM[kind];
+  if (!form) return;
+  const lv = clamp(p.atkLv || 1, 1, 9);
+  if (p.power === form) {
+    /* 同形态再吃同色花 → 升 1 级（1-9 级，每级都是新的攻击形态） */
+    if (lv < 9) {
+      p.atkLv = lv + 1;
+      p.transform = 24;
+      p.shootCd = 0;
+      const info = atkInfo(form, p.atkLv);
+      addPopup(p.x + p.w / 2, p.y - 10, 'LV' + p.atkLv);
+      showToast(ATK_NAMES[form] + ' 升级 Lv.' + p.atkLv + ' · ' + info.name + '：' + info.desc);
+      if (form === 'fire' && p.atkLv >= 3) unlockAchv('fire3');
+      if (p.atkLv >= 9) unlockAchv('atk9');
+      addScore(2000, p.x + p.w / 2, p.y - 14);
       sfx.powerup();
       return;
     }
-    if (p.power === 'small') { p.power = 'fire'; p.h = 28; p.y = feet - 28; }
-    else p.power = 'fire';
-    p.fireLv = 1;
-    p.transform = 24;
-    unlockAchv('fire');
+    addScore(2000, p.x + p.w / 2, p.y - 4);
+    showToast(ATK_NAMES[form] + ' 已达最高等级 Lv.9 · ' + atkDef(form, 9).n);
+    sfx.powerup();
+    return;
   }
+  /* 换形态：攻击等级保留（切换形态不丢级） */
+  if (p.power === 'small') { p.h = 28; p.y = feet - 28; }
+  p.power = form;
+  p.transform = 24;
+  p.shootCd = 0;
+  unlockAchv(form);
+  const info = atkInfo(form, lv);
+  showToast(ATK_NAMES[form] + ' 形态 Lv.' + lv + ' · ' + info.name + '：' + info.desc);
   addScore(1000, p.x + p.w / 2, p.y - 4);
   sfx.powerup();
 }
@@ -1946,190 +1957,479 @@ function updateItem(it) {
   }
 }
 
-/* ---------- 攻击弹体：火球 / 冰球 / 闪电 / 回旋镖 ---------- */
-const FIRE_MAX = [0, 2, 3, 6];   /* 火焰 Lv.1 / Lv.2 / Lv.3 同屏火球上限（Lv.3 每次三连发） */
-function mkProj(kind, cx, cy, vx, vy, r, extra) {
-  const rad = r || 4;
+/* ---------- 攻击形态与等级：4 种攻击形态 × 9 级，每一级都是全新攻击形态 ---------- */
+const ATK_NAMES = { fire: '🔥 火焰', ice: '❄️ 冰冻', thunder: '⚡ 雷电', boom: '🪃 回旋镖' };
+const ATK_DEFS = {
+  fire: [
+    { n: '火球', d: '弹地前进的基础火球', cap: 2, cd: 8, shots: [{ st: 'ball', r: 4, vx: 4.2, vy: 2 }] },
+    { n: '连珠双火', d: '一次连发两颗上下错开的火球', cap: 4, cd: 10, shots: [{ st: 'ball', r: 4, vx: 4.8, vy: -1.4 }, { st: 'ball', r: 4, vx: 4.8, vy: 2.6 }] },
+    { n: '扇形烈焰', d: '上中下三向扇形齐射，每颗还能再穿 1 个敌人', cap: 6, cd: 14, pierce: 1, shots: [{ st: 'ball', r: 5, vx: 5.0, vy: -2.8 }, { st: 'ball', r: 5, vx: 5.2, vy: 1.4 }, { st: 'ball', r: 5, vx: 5.0, vy: 4.6 }] },
+    { n: '爆裂火球', d: '命中或撞墙时炸成 4 颗散弹火星', cap: 2, cd: 16, shots: [{ st: 'ball', r: 7, vx: 4.0, vy: 1.2, split: 4 }] },
+    { n: '烈焰波', d: '扫出穿透一切敌人的月牙烈焰波', cap: 1, cd: 28, shots: [{ st: 'wave', w: 20, h: 22, vx: 5.4, vy: 0, noGrav: true, pierce: -1, ttl: 90 }] },
+    { n: '环绕火轮', d: '两颗火球绕身旋转 6 秒，持续灼烧近身敌人', cap: 2, cd: 36, shots: [{ st: 'ball', r: 6, mode: 'orbit', orbitR: 26, orbitSpd: 0.085, ttl: 360, pierce: -1, rehit: 30 }, { st: 'ball', r: 6, mode: 'orbit', orbitR: 26, orbitSpd: 0.085, ttl: 360, pierce: -1, rehit: 30 }] },
+    { n: '追踪火球', d: '三颗自动拐弯追踪最近敌人的火球，命中还带小爆裂', cap: 3, cd: 24, shots: [{ st: 'ball', r: 4, vx: 3.6, vy: 0, noGrav: true, mode: 'home', turn: 0.075, ttl: 150, splash: 22 }, { st: 'ball', r: 4, vx: 3.6, vy: 0, noGrav: true, mode: 'home', turn: 0.075, ttl: 150, splash: 22 }, { st: 'ball', r: 4, vx: 3.6, vy: 0, noGrav: true, mode: 'home', turn: 0.075, ttl: 150, splash: 22 }] },
+    { n: '流星火雨', d: '天空坠落三颗流星，落地范围爆裂', cap: 3, cd: 42, shots: [{ st: 'meteor', r: 6, mode: 'sky', dx: 40, vx: 0.4, vy: 4.2, grav: 0.3, splash: 40 }, { st: 'meteor', r: 6, mode: 'sky', dx: 74, vx: 0.4, vy: 4.6, grav: 0.3, splash: 40 }, { st: 'meteor', r: 6, mode: 'sky', dx: 108, vx: 0.4, vy: 5.0, grav: 0.3, splash: 40 }] },
+    { n: '凤凰烈焰', d: '巨型火凤凰横冲直撞，贯穿并炸裂沿途一切（对库巴 2 伤）', cap: 1, cd: 46, shots: [{ st: 'phoenix', w: 28, h: 20, vx: 4.0, vy: 0, noGrav: true, pierce: -1, splash: 44, ttl: 110, dmg: 2 }] },
+  ],
+  ice: [
+    { n: '冰球', d: '弹地冰球，命中把敌人冻成冰雕', cap: 2, cd: 8, shots: [{ st: 'ball', r: 4, vx: 4.2, vy: 2 }] },
+    { n: '双冰棱', d: '两枚上下错开的直线冰棱，速度更快', cap: 4, cd: 10, shots: [{ st: 'shard', w: 10, h: 6, vx: 5.4, vy: -0.8, noGrav: true }, { st: 'shard', w: 10, h: 6, vx: 5.4, vy: 0.9, noGrav: true }] },
+    { n: '冰锥三连', d: '上中下三向冰锥扇面齐射', cap: 6, cd: 14, shots: [{ st: 'shard', w: 10, h: 6, vx: 5.4, vy: -2, noGrav: true }, { st: 'shard', w: 10, h: 6, vx: 5.8, vy: 0, noGrav: true }, { st: 'shard', w: 10, h: 6, vx: 5.4, vy: 2, noGrav: true }] },
+    { n: '冰霜爆裂', d: '冰球炸裂成霜雾，冻结 38px 内全部敌人', cap: 2, cd: 22, frost: 38, shots: [{ st: 'ball', r: 6, vx: 4.2, vy: 1.4 }] },
+    { n: '冰枪', d: '贯穿前进的冰之长枪，沿途敌人全部冻结', cap: 1, cd: 22, shots: [{ st: 'lance', w: 24, h: 8, vx: 6.4, vy: 0, noGrav: true, pierce: -1, ttl: 90 }] },
+    { n: '冰环', d: '以自身为中心扩散的冰环，冻结环带上的敌人', cap: 1, cd: 40, shots: [{ st: 'ring', w: 16, h: 16, vx: 0, vy: 0, mode: 'ring', pierce: -1, maxR: 56 }] },
+    { n: '追踪冰晶', d: '三枚自动追踪最近敌人的冰晶', cap: 3, cd: 24, shots: [{ st: 'shard', w: 8, h: 8, vx: 3.4, vy: 0, noGrav: true, mode: 'home', turn: 0.08, ttl: 150 }, { st: 'shard', w: 8, h: 8, vx: 3.4, vy: 0, noGrav: true, mode: 'home', turn: 0.08, ttl: 150 }, { st: 'shard', w: 8, h: 8, vx: 3.4, vy: 0, noGrav: true, mode: 'home', turn: 0.08, ttl: 150 }] },
+    { n: '暴风雪', d: '五枚冰棱从天而降，落地冻结一片', cap: 5, cd: 44, frost: 26, shots: [{ st: 'shard', w: 10, h: 8, mode: 'sky', dx: 26, vx: 0.2, vy: 3.6, grav: 0.12 }, { st: 'shard', w: 10, h: 8, mode: 'sky', dx: 50, vx: 0.2, vy: 4.0, grav: 0.12 }, { st: 'shard', w: 10, h: 8, mode: 'sky', dx: 74, vx: 0.2, vy: 4.4, grav: 0.12 }, { st: 'shard', w: 10, h: 8, mode: 'sky', dx: 98, vx: 0.2, vy: 4.8, grav: 0.12 }, { st: 'shard', w: 10, h: 8, mode: 'sky', dx: 122, vx: 0.2, vy: 5.2, grav: 0.12 }] },
+    { n: '绝对零度', d: '全屏敌人瞬间冻成冰雕（库巴受到 1 点伤害）', cap: 1, cd: 120, global: true, shots: [] },
+  ],
+  thunder: [
+    { n: '雷电', d: '高速直线闪电，可穿透 4 个敌人', cap: 2, cd: 10, shots: [{ st: 'bolt', w: 8, h: 8, vx: 6.2, vy: 0, noGrav: true, pierce: 3, ttl: 120 }] },
+    { n: '连锁电击', d: '命中后再电击 72px 内最近的另一名敌人', cap: 2, cd: 10, chain: 1, shots: [{ st: 'bolt', w: 8, h: 8, vx: 6.2, vy: 0, noGrav: true, pierce: 3, ttl: 120 }] },
+    { n: '双向雷击', d: '前后同时各打出一道闪电，各自连锁', cap: 4, cd: 16, chain: 1, shots: [{ st: 'bolt', w: 8, h: 8, vx: 6.2, vy: 0, noGrav: true, pierce: 2, ttl: 120 }, { st: 'bolt', w: 8, h: 8, vx: 6.2, vy: 0, noGrav: true, pierce: 2, ttl: 120, dir: -1 }] },
+    { n: '连环闪电', d: '命中后连续跳跃电击最多 4 名敌人', cap: 2, cd: 14, chain: 3, chainR: 84, shots: [{ st: 'bolt', w: 8, h: 8, vx: 5.8, vy: 0, noGrav: true, pierce: 2, ttl: 120 }] },
+    { n: '追踪雷球', d: '两颗缓慢追敌的雷球，命中继续连锁', cap: 2, cd: 22, chain: 2, shots: [{ st: 'orb', w: 10, h: 10, vx: 2.8, vy: 0, noGrav: true, mode: 'home', turn: 0.06, ttl: 140, pierce: 3 }, { st: 'orb', w: 10, h: 10, vx: 2.8, vy: 0, noGrav: true, mode: 'home', turn: 0.06, ttl: 140, pierce: 3 }] },
+    { n: '落雷', d: '两道天雷从天而降，劈中并连锁', cap: 2, cd: 30, chain: 1, shots: [{ st: 'bolt', w: 10, h: 44, mode: 'sky', dx: 40, vx: 0.2, vy: 11, grav: 0, pierce: -1, ttl: 80 }, { st: 'bolt', w: 10, h: 44, mode: 'sky', dx: 88, vx: 0.2, vy: 11, grav: 0, pierce: -1, ttl: 80 }] },
+    { n: '雷光护盾', d: '两颗雷球高速绕身旋转 6 秒，持续电击', cap: 2, cd: 40, chain: 1, shots: [{ st: 'orb', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 22, orbitSpd: 0.14, ttl: 360, pierce: -1, rehit: 24 }, { st: 'orb', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 22, orbitSpd: 0.14, ttl: 360, pierce: -1, rehit: 24 }] },
+    { n: '连锁风暴', d: '宽幅雷暴柱横扫，穿透并连锁 3 名敌人', cap: 1, cd: 28, chain: 2, shots: [{ st: 'bolt', w: 14, h: 34, vx: 7.2, vy: 0, noGrav: true, pierce: -1, splash: 26, ttl: 100 }] },
+    { n: '雷神之怒', d: '全屏落雷轰击视野内所有敌人（库巴受 1 点伤害）', cap: 1, cd: 120, global: true, shots: [] },
+  ],
+  boom: [
+    { n: '回旋镖', d: '直线飞出 30 帧后折返追回手中', cap: 1, cd: 14, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.6, vy: 0, mode: 'return', out: 30, pierce: -1, ttl: 180 }] },
+    { n: '三向回旋镖', d: '上中下三枚回旋镖同时甩出', cap: 3, cd: 22, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.6, vy: -1.3, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.6, vy: 0, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.6, vy: 1.3, mode: 'return', out: 30, pierce: -1, ttl: 190 }] },
+    { n: '双刃飞镖', d: '更大更快的飞镖，去程回程都能再次割伤同一敌人', cap: 1, cd: 18, shots: [{ st: 'boomer', w: 12, h: 12, vx: 5.6, vy: 0, mode: 'return', out: 34, pierce: -1, rehit: 48, ttl: 200 }] },
+    { n: '猎杀飞镖', d: '飞出一段后追踪最近的敌人，再回到手中', cap: 1, cd: 22, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.8, vy: 0, mode: 'return', out: 18, hunt: 80, pierce: -1, ttl: 220 }] },
+    { n: '旋锯', d: '在身前定住旋转 1.5 秒的锯齿飞轮，持续切割后折返', cap: 1, cd: 34, shots: [{ st: 'saw', w: 18, h: 18, vx: 4.4, vy: 0, mode: 'saw', dx: 46, stay: 90, pierce: -1, rehit: 18, ttl: 240 }] },
+    { n: '回旋风暴', d: '五枚回旋镖呈扇形齐发', cap: 5, cd: 34, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.3, vy: -2, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.3, vy: -1, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.3, vy: 0, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.3, vy: 1, mode: 'return', out: 30, pierce: -1, ttl: 190 }, { st: 'boomer', w: 8, h: 8, vx: 4.3, vy: 2, mode: 'return', out: 30, pierce: -1, ttl: 190 }] },
+    { n: '分裂回旋镖', d: '飞到最远处时分裂成三枚回旋镖', cap: 3, cd: 24, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.8, vy: 0, mode: 'return', out: 24, splitOnTurn: true, split: 2, pierce: -1, ttl: 190 }] },
+    { n: '回旋矩阵', d: '四枚回旋镖环绕周身高速旋转 5 秒', cap: 4, cd: 44, shots: [{ st: 'boomer', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 34, orbitSpd: 0.09, ttl: 300, pierce: -1, rehit: 20 }, { st: 'boomer', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 34, orbitSpd: 0.09, ttl: 300, pierce: -1, rehit: 20 }, { st: 'boomer', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 34, orbitSpd: 0.09, ttl: 300, pierce: -1, rehit: 20 }, { st: 'boomer', w: 10, h: 10, vx: 0, vy: 0, mode: 'orbit', orbitR: 34, orbitSpd: 0.09, ttl: 300, pierce: -1, rehit: 20 }] },
+    { n: '千刃风暴', d: '九枚回旋镖扇形全向齐射，遮天蔽日', cap: 9, cd: 56, shots: [{ st: 'boomer', w: 8, h: 8, vx: 4.4, vy: -4, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: -3, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: -2, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: -1, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: 0, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: 1, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: 2, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: 3, mode: 'return', out: 30, pierce: -1, ttl: 200 }, { st: 'boomer', w: 8, h: 8, vx: 4.4, vy: 4, mode: 'return', out: 30, pierce: -1, ttl: 200 }] },
+  ],
+};
+function currentAtkLv() { return clamp((player && (player.atkLv || 1)) | 0, 1, 9); }
+function atkDef(kind, lv) { const a = ATK_DEFS[kind]; return a ? a[clamp(lv | 0, 1, 9) - 1] : null; }
+function atkInfo(kind, lv) { const d = atkDef(kind, lv); return d ? { lv: clamp(lv | 0, 1, 9), name: d.n, desc: d.d, cap: d.cap, cd: d.cd || 8 } : null; }
+function mkProj(kind, style, x, y, w, h, vx, vy, extra) {
   return Object.assign({
-    kind, x: cx - rad, y: cy - rad, w: rad * 2, h: rad * 2, vx, vy, r: rad,
-    t: 0, dead: false, lv: 1, pierce: 0, splash: 0, hits: [], ttl: 220, spin: 0,
+    kind, style: style || 'ball', x, y, w, h, vx, vy, t: 0, dead: false,
+    lv: 1, pierce: 0, splash: 0, hits: [], lastHit: null, ttl: 220, spin: 0,
+    mode: 'ball', noGrav: false, grav: 0.35, bounce: 3.2, rehit: 0, child: false,
+    dir: vx >= 0 ? 1 : -1, chain: 0, chainR: 72, frost: 0, dmg: 1, split: 0,
+    orbitA: 0, orbitR: 24, orbitSpd: 0.08, turn: 0.06, out: 30, stay: 0, hunt: 0,
+    splitOnTurn: false, splitDone: false, maxR: 56, rr: 0, spd: 3.4,
   }, extra || {});
 }
+function spawnShot(kind, lv, def, s, idx) {
+  const p = player;
+  const dir = p.facing * (s.dir || 1);
+  const w = s.w || (s.r ? s.r * 2 : 8), h = s.h || (s.r ? s.r * 2 : 8);
+  const pcx = p.x + p.w / 2, pcy = p.y + p.h / 2;
+  const cy = p.y + p.h * 0.5 - 2;
+  const cx = dir > 0 ? p.x + p.w + 2 : p.x - 2;
+  const ex = {
+    style: s.st || 'ball', lv, mode: s.mode || 'ball',
+    pierce: s.pierce !== undefined ? s.pierce : (def.pierce || 0),
+    splash: s.splash !== undefined ? s.splash : (def.splash || 0),
+    frost: s.frost !== undefined ? s.frost : (def.frost || 0),
+    chain: s.chain !== undefined ? s.chain : (def.chain || 0),
+    chainR: s.chainR || def.chainR || 72,
+    ttl: s.ttl || 220, rehit: s.rehit || 0,
+    grav: s.grav !== undefined ? s.grav : 0.35, bounce: s.bounce || 3.2,
+    noGrav: !!s.noGrav, dir,
+    orbitR: s.orbitR || 24, orbitSpd: s.orbitSpd || 0.08,
+    turn: s.turn || 0.06, out: s.out || 30, stay: s.stay || 0,
+    hunt: s.hunt || 0, split: s.split || 0, splitOnTurn: !!s.splitOnTurn,
+    dmg: s.dmg || def.dmg || 1, maxR: s.maxR || 56,
+  };
+  let x, y, vx = 0, vy = 0;
+  if (ex.mode === 'orbit') {
+    const n = def.shots.length || 1;
+    ex.orbitA = (Math.PI * 2 * idx) / n + 0.4;
+    x = pcx + Math.cos(ex.orbitA) * ex.orbitR - w / 2;
+    y = pcy + Math.sin(ex.orbitA) * ex.orbitR - h / 2;
+  } else if (ex.mode === 'sky') {
+    x = cx + dir * (s.dx !== undefined ? s.dx : 40) - w / 2;
+    y = Math.max(2, p.y - 96);
+    vx = (s.vx !== undefined ? s.vx : 0) * dir; vy = s.vy !== undefined ? s.vy : 4.5;
+  } else if (ex.mode === 'saw') {
+    x = cx + dir * (s.dx !== undefined ? s.dx : 46) - w / 2; y = cy - h / 2;
+  } else if (ex.mode === 'ring' || ex.mode === 'fxring') {
+    x = pcx - w / 2; y = pcy - h / 2;
+  } else {
+    x = cx - w / 2; y = cy - h / 2;
+    vx = (s.vx !== undefined ? s.vx : 4.2) * dir; vy = s.vy !== undefined ? s.vy : 2;
+  }
+  ex.spd = Math.abs(vx) || 3.4;
+  return mkProj(kind, ex.style, x, y, w, h, vx, vy, ex);
+}
 function shootFireball() {
-  if (mode !== 'play') return;
+  if (mode !== 'play' || !player) return;
   const p = player;
   const kind = p.power;
-  if (kind !== 'fire' && kind !== 'ice' && kind !== 'thunder' && kind !== 'boom') return;
+  const defs = ATK_DEFS[kind];
+  if (!defs) return;
+  if (p.shootCd > 0) return;
+  const lv = currentAtkLv();
+  const def = defs[lv - 1];
+  const cd = def.cd || 8;
+  if (def.global) {
+    castGlobal(kind, lv, def);
+    p.shootCd = cd;
+    return;
+  }
   let alive = 0;
   for (const f of fireballs) if (!f.dead) alive++;
-  const lv = clamp(p.fireLv || 1, 1, 3);
-  const cap = kind === 'fire' ? FIRE_MAX[lv] : kind === 'boom' ? 1 : 2;
-  if (!cheat('infFire') && alive >= cap) return;
-  const cy = p.y + (isBig(p) ? 13 : 8);
-  const cx = p.facing > 0 ? p.x + p.w + 4 : p.x - 4;
-  if (kind === 'fire') {
-    if (lv >= 3) {
-      /* Lv.3 烈焰风暴：上斜 / 平射 / 下斜三连发，每颗可穿透 3 个敌人并溅射 */
-      for (const vy of [-2.6, 1.6, 4.6]) fireballs.push(mkProj('fire', cx, cy, 5.0 * p.facing, vy, 6, { lv, pierce: 3, splash: 36 }));
-    } else if (lv === 2) {
-      /* Lv.2 大火球：更大更快，可穿透 2 个敌人 */
-      fireballs.push(mkProj('fire', cx, cy, 4.6 * p.facing, 2, 5, { lv, pierce: 1 }));
-    } else {
-      fireballs.push(mkProj('fire', cx, cy, 4.2 * p.facing, 2, 4, { lv }));
-    }
-    sfx.fire();
-  } else if (kind === 'ice') {
-    fireballs.push(mkProj('ice', cx, cy, 4.2 * p.facing, 2, 4));
-    sfx.fire();
-  } else if (kind === 'thunder') {
-    fireballs.push(mkProj('thunder', cx, cy, 6.2 * p.facing, 0, 4, { pierce: 3, ttl: 120 }));
-    sfx.thunder();
-  } else {
-    fireballs.push(mkProj('boom', cx, cy, 4.6 * p.facing, 0, 4, { pierce: -1, ttl: 180 }));
-    sfx.boom();
-  }
+  if (!cheat('infFire') && alive + def.shots.length > def.cap) return;
+  for (let i = 0; i < def.shots.length; i++) fireballs.push(spawnShot(kind, lv, def, def.shots[i], i));
+  p.shootCd = cd;
+  if (kind === 'thunder') sfx.thunder(); else if (kind === 'boom') sfx.boom(); else sfx.fire();
 }
-function explodeFireball(f) {
+function tryFreeze(e) {
+  if (e.state === 'frozen') return false;
+  if (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') {
+    if (e.state !== 'walk' && e.state !== 'fly') return false;
+    e.state = 'frozen'; e.timer = 300; e.vx = 0;
+    addScore(100, e.x + e.w / 2, e.y - 4);
+    sfx.freeze();
+    return true;
+  }
+  return false;
+}
+function endProj(f) {
   if (f.dead) return;
   f.dead = true;
   const cols = f.kind === 'ice' ? ['#d8f8ff', '#7ce0fc'] : f.kind === 'thunder' ? ['#fcfcfc', '#fcd800'] : f.kind === 'boom' ? ['#93dc00', '#fcfcfc'] : ['#fcd800', '#f86018'];
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
-  const n = f.kind === 'fire' && f.lv >= 2 ? 6 : 4;
+  const n = f.w >= 12 ? 6 : 4;
   for (let i = 0; i < n; i++) {
     const a = (Math.PI * 2 * i) / n + 0.4;
     particles.push({ x: cx, y: cy, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 1, t: 0, life: 18, c: cols[i % 2] });
   }
+  if ((f.kind === 'fire' || f.kind === 'thunder') && f.splash > 0) fireSplash(f, null);
+  if (f.split > 0 && !f.child) {
+    const dir = f.vx >= 0 ? 1 : -1;
+    const cnt = Math.max(2, f.split);
+    for (let i = 0; i < cnt; i++) {
+      const a = -0.7 + (1.4 * i) / (cnt - 1);
+      const sp = 3.4;
+      fireballs.push(mkProj(f.kind, 'ball', cx - 3, cy - 3, 6, 6, Math.cos(a) * sp * dir, Math.sin(a) * sp - 1.2, {
+        lv: f.lv, child: true, pierce: 0, splash: 14, ttl: 70, bounce: 2.6, dir,
+      }));
+    }
+  }
 }
-/* 闪电连锁：命中后电击 72px 内最近的另一名敌人 */
-function thunderChain(f, ex) {
-  const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
-  let best = null, bd = 72;
+/* 闪电连锁：依次电击最近的其它敌人（count 次跳跃） */
+function thunderChain(f, ex, count, radius) {
+  let cur = ex;
+  let left = count === undefined ? 1 : count;
+  const r = radius || 72;
+  const hitSet = new Set([ex]);
+  while (left-- > 0) {
+    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+    let best = null, bd = r;
+    for (const e of enemies) {
+      if (hitSet.has(e) || e.dead || !e.active) continue;
+      if (e.type === 'bowser' || e.type === 'piranha') continue;
+      if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
+      const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (!best) break;
+    const bx = best.x + best.w / 2, by = best.y + best.h / 2;
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      particles.push({ x: cx + (bx - cx) * t + (Math.random() - 0.5) * 3, y: cy + (by - cy) * t + (Math.random() - 0.5) * 3, vx: 0, vy: -0.2, t: 0, life: 10, c: i % 2 ? '#fcfcfc' : '#fcd800' });
+    }
+    const fromLeft = bx < cx;
+    defeatEnemy(best, fromLeft ? -1 : 1, best.state === 'frozen' ? 200 : 100);
+    hitSet.add(best);
+    cur = best;
+    sfx.thunder();
+  }
+}
+/* 烈焰溅射：命中点周围 splash 半径内敌人一起掀翻 */
+function fireSplash(f, ex) {
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  const rad = f.splash || 0;
+  if (rad <= 0) return;
   for (const e of enemies) {
     if (e === ex || e.dead || !e.active) continue;
     if (e.type === 'bowser' || e.type === 'piranha') continue;
     if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
+    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) defeatEnemy(e, 1, e.state === 'frozen' ? 200 : 100);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * 2 * i) / 8;
+    particles.push({ x: cx + Math.cos(a) * rad * 0.5, y: cy + Math.sin(a) * rad * 0.5, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6 - 0.6, t: 0, life: 16, c: i % 2 ? '#fcd800' : '#f86018' });
+  }
+}
+/* 霜雾：冻结半径内其它敌人（冰霜爆裂 / 暴风雪） */
+function frostAround(f, ex) {
+  const rad = f.frost || 0;
+  if (rad <= 0) return;
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  for (const e of enemies) {
+    if (e === ex || e.dead || !e.active) continue;
+    if (e.type === 'bowser' || e.type === 'piranha') continue;
+    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) {
+      if (!tryFreeze(e) && (e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim')) defeatEnemy(e, 0.8, 100);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    particles.push({ x: cx + Math.cos(a) * rad * 0.6, y: cy + Math.sin(a) * rad * 0.6, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2, t: 0, life: 16, c: i % 2 ? '#d8f8ff' : '#7ce0fc' });
+  }
+}
+function hittable(e) {
+  if (!e || e.dead || !e.active) return false;
+  if (e.state === 'flip' || e.state === 'squish') return false;
+  if (e.type === 'piranha') return piranhaExposed(e);
+  if (e.type === 'bowser') return e.state === 'boss';
+  return e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim' || e.state === 'frozen';
+}
+function nearestEnemy(cx, cy, maxD) {
+  let best = null, bd = maxD || 1e9;
+  for (const e of enemies) {
+    if (!hittable(e)) continue;
     const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
     if (d < bd) { bd = d; best = e; }
   }
-  if (!best) return;
-  const bx = best.x + best.w / 2, by = best.y + best.h / 2;
-  for (let i = 0; i <= 6; i++) {
-    const t = i / 6;
-    particles.push({ x: cx + (bx - cx) * t + (Math.random() - 0.5) * 3, y: cy + (by - cy) * t + (Math.random() - 0.5) * 3, vx: 0, vy: -0.2, t: 0, life: 10, c: i % 2 ? '#fcfcfc' : '#fcd800' });
-  }
-  defeatEnemy(best, f.vx >= 0 ? 1 : -1, best.state === 'frozen' ? 200 : 100);
-  sfx.thunder();
+  return best;
 }
-/* 烈焰溅射（火焰 Lv.3）：命中点周围 36px 内的敌人一起掀翻 */
-function fireSplash(f, ex) {
+function steerTo(f, tx, ty, sp, turn) {
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
-  const rad = f.splash || 36;
-  for (const e of enemies) {
-    if (e === ex || e.dead || !e.active) continue;
-    if (e.type === 'bowser' || e.type === 'piranha') continue;
-    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
-    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) defeatEnemy(e, f.vx >= 0 ? 1 : -1, 100);
+  const dx = tx - cx, dy = ty - cy;
+  const d = Math.hypot(dx, dy) || 1;
+  const k = turn || 0.08;
+  f.vx += ((dx / d) * sp - f.vx) * k;
+  f.vy += ((dy / d) * sp - f.vy) * k;
+  f.x += f.vx; f.y += f.vy;
+  f.spin = Math.atan2(f.vy, f.vx);
+}
+function canHit(f, e) {
+  if (f.rehit > 0) {
+    const last = f.lastHit ? f.lastHit.get(e) : undefined;
+    return last === undefined || f.t - last >= f.rehit;
+  }
+  return f.hits.indexOf(e) === -1;
+}
+function markHit(f, e) {
+  if (f.rehit > 0) { if (!f.lastHit) f.lastHit = new Map(); f.lastHit.set(e, f.t); }
+  else f.hits.push(e);
+}
+function keepAfterHit(f) {
+  if (f.pierce === -1) return true;
+  if (f.pierce > 0) { f.pierce--; return true; }
+  return false;
+}
+function inViewX(e) { return e.x + e.w > camera.x - 8 && e.x < camera.x + VIEW_W + 8; }
+/* 全屏类 9 级技：绝对零度 / 雷神之怒 */
+function castGlobal(kind, lv, def) {
+  const p = player;
+  if (kind === 'ice') {
+    for (const e of enemies) {
+      if (e.dead || !e.active) continue;
+      if (e.type === 'bowser') { if (e.state === 'boss' && inViewX(e)) { damageBowser(e); addScore(100, e.x + e.w / 2, e.y - 6); } continue; }
+      if (!inViewX(e) || e.type === 'piranha') continue;
+      if (e.state === 'frozen') continue;
+      if (tryFreeze(e)) continue;
+      if (e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim') {
+        addScore(100, e.x + e.w / 2, e.y - 4);
+        e.state = 'flip'; e.vy = -5.5; e.vx = (e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1) * 0.8;
+        sfx.kick();
+      }
+    }
+    fireballs.push(mkProj('ice', 'fxring', p.x + p.w / 2 - 8, p.y + p.h / 2 - 8, 16, 16, 0, 0, { mode: 'fxring', maxR: 150, ttl: 46, pierce: -1 }));
+    sfx.freeze(); sfx.powerup();
+  } else if (kind === 'thunder') {
+    for (const e of enemies) {
+      if (e.dead || !e.active) continue;
+      if (e.type === 'bowser') { if (e.state === 'boss' && inViewX(e)) { damageBowser(e); addScore(100, e.x + e.w / 2, e.y - 6); } continue; }
+      if (!inViewX(e) || e.type === 'piranha') continue;
+      if (e.state === 'frozen') { defeatEnemy(e, 1, 200); continue; }
+      if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
+      const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
+      if (e.type === 'hammer') unlockAchv('hammer');
+      addScore(pts, e.x + e.w / 2, e.y - 4);
+      e.state = 'flip'; e.vy = -5.5; e.vx = (e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1) * 0.8;
+      for (let i = 0; i < 5; i++) particles.push({ x: e.x + e.w / 2 + (Math.random() - 0.5) * 8, y: e.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 2, vy: -1.5, t: 0, life: 14, c: i % 2 ? '#fcfcfc' : '#fcd800' });
+    }
+    sfx.thunder(); sfx.kick();
   }
 }
-/* 回旋镖：前飞 30 帧后折返追向玩家，途中可反复命中不同敌人 */
-function updateBoomerang(f) {
+/* 回旋镖类：出程 / 追踪 / 折返三种阶段 */
+function updateReturn(f) {
   f.spin = (f.spin || 0) + 0.42;
   const p = player;
-  if (f.t < 30) {
-    f.x += f.vx;
-  } else {
-    const tx = p.x + p.w / 2 - f.w / 2, ty = p.y + p.h / 2 - f.h / 2;
-    const dx = tx - f.x, dy = ty - f.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const sp = Math.min(5.4, 2.2 + (f.t - 30) * 0.07);
-    f.x += dx / d * sp; f.y += dy / d * sp;
-    if (d < 12) { f.dead = true; return; }
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  if (f.hunt > 0) {
+    if (f.t <= f.out) { f.x += f.vx; f.y += f.vy; return; }
+    if (f.t <= f.out + f.hunt) {
+      const tgt = nearestEnemy(cx, cy, 160);
+      if (tgt) { steerTo(f, tgt.x + tgt.w / 2, tgt.y + tgt.h / 2, 4.8, 0.09); return; }
+    }
+  } else if (f.t <= f.out) {
+    f.x += f.vx; f.y += f.vy;
+    return;
   }
+  if (f.splitOnTurn && !f.splitDone) {
+    f.splitDone = true;
+    for (const sgn of [-1, 1]) {
+      fireballs.push(mkProj('boom', 'boomer', f.x, f.y, 8, 8, (f.dir || 1) * 1.6, sgn * 2.6, { mode: 'return', out: 14, pierce: -1, ttl: 160, lv: f.lv }));
+    }
+  }
+  const tx = p.x + p.w / 2, ty = p.y + p.h / 2;
+  const dx = tx - cx, dy = ty - cy;
+  const d = Math.hypot(dx, dy) || 1;
+  const sp = Math.min(5.4, 2.4 + Math.max(0, f.t - f.out) * 0.07);
+  f.x += (dx / d) * sp; f.y += (dy / d) * sp;
+  if (d < 12) f.dead = true;
 }
 function updateFireball(f) {
   f.t++;
-  if (f.t > (f.ttl || 220) || f.x + f.w < camera.x - 24 || f.x > camera.x + VIEW_W + 24) { f.dead = true; return; }
-  if (f.kind === 'boom') {
-    updateBoomerang(f);
+  if (f.dead) return;
+  if (f.t > f.ttl) { endProj(f); return; }
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  if (f.mode !== 'orbit' && f.mode !== 'ring' && f.mode !== 'fxring' && f.mode !== 'saw') {
+    if (f.x + f.w < camera.x - 60 || f.x > camera.x + VIEW_W + 60) { f.dead = true; return; }
+  }
+  if (f.mode === 'fxring') {
+    f.rr = (f.rr || 8) + 3.6;
+    f.w = f.h = f.rr * 2; f.x = cx - f.rr; f.y = cy - f.rr;
+    if (f.rr > f.maxR) f.dead = true;
+    return;
+  }
+  if (f.mode === 'ring') {
+    f.rr = (f.rr || 8) + 2.6;
+    f.w = f.h = f.rr * 2; f.x = cx - f.rr; f.y = cy - f.rr;
+    if (f.rr > f.maxR) { f.dead = true; return; }
+    for (const e of enemies) {
+      if (e.dead || !e.active || e.type === 'bowser' || e.type === 'piranha') continue;
+      if (e.state !== 'walk' && e.state !== 'fly') continue;
+      const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+      if (d <= f.rr + 8 && d >= f.rr - 16) tryFreeze(e);
+    }
+    return;
+  }
+  if (f.mode === 'orbit') {
+    const p = player;
+    const ang = (f.orbitA || 0) + f.t * f.orbitSpd;
+    f.x = p.x + p.w / 2 + Math.cos(ang) * f.orbitR - f.w / 2;
+    f.y = p.y + p.h / 2 + Math.sin(ang) * f.orbitR - f.h / 2;
+    f.spin += 0.35;
+  } else if (f.mode === 'saw') {
+    f.spin += 0.5;
+    if (f.t > f.stay) {
+      const p = player;
+      const dx = p.x + p.w / 2 - cx, dy = p.y + p.h / 2 - cy;
+      const d = Math.hypot(dx, dy) || 1;
+      const sp = Math.min(5.6, 2.6 + (f.t - f.stay) * 0.08);
+      f.x += (dx / d) * sp; f.y += (dy / d) * sp;
+      if (d < 14) { f.dead = true; return; }
+    }
+  } else if (f.mode === 'return') {
+    updateReturn(f);
     if (f.dead) return;
-  } else if (f.kind === 'thunder') {
-    f.x += f.vx;
-    const my = Math.floor((f.y + f.h / 2) / TILE);
+  } else if (f.mode === 'home') {
+    const tgt = nearestEnemy(cx, cy);
+    if (tgt) steerTo(f, tgt.x + tgt.w / 2, tgt.y + tgt.h / 2, f.spd || 3.4, f.turn);
+    else f.x += (f.dir || 1) * (f.spd || 3.4);
+    const tx = Math.floor((f.x + f.w / 2) / TILE);
+    const y0 = Math.floor((f.y + 1) / TILE), y1 = Math.floor((f.y + f.h - 1) / TILE);
+    let hit = false;
+    for (let ty = y0; ty <= y1; ty++) if (solidAt(tx, ty)) { hit = true; break; }
+    if (hit) { endProj(f); return; }
+    if (f.t % 2 === 0) particles.push({ x: cx, y: cy, vx: (Math.random() - 0.5), vy: (Math.random() - 0.5), t: 0, life: 8, c: f.kind === 'ice' ? '#d8f8ff' : f.kind === 'thunder' ? '#fcd800' : '#fcd800' });
+  } else if (f.mode === 'sky') {
+    f.vy = Math.min(f.vy + f.grav, 10);
+    f.x += f.vx; f.y += f.vy;
+    const tx = Math.floor((f.x + f.w / 2) / TILE);
+    if (f.vy > 0 && solidAt(tx, Math.floor((f.y + f.h) / TILE))) { endProj(f); return; }
+    if (f.y > VIEW_H + 24) { f.dead = true; return; }
+  } else if (f.noGrav) {
+    f.x += f.vx; f.y += f.vy || 0;
+    /* 上下各内缩几像素判地形，避免贴地/擦顶的宽弹体刚生成就撞地板 */
+    const inset = Math.min(4, Math.max(1, (f.h - 2) >> 1));
+    const y0 = Math.floor((f.y + inset) / TILE), y1 = Math.floor((f.y + f.h - 1 - inset) / TILE);
     if (f.vx > 0) {
-      if (solidAt(Math.floor((f.x + f.w) / TILE), my)) { explodeFireball(f); return; }
-    } else if (solidAt(Math.floor(f.x / TILE), my)) { explodeFireball(f); return; }
-    if (gameTime % 3 === 0) particles.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, vx: -f.vx * 0.15, vy: (Math.random() - 0.5) * 1.2, t: 0, life: 8, c: Math.random() < 0.5 ? '#fcd800' : '#fcfcfc' });
+      const tx = Math.floor((f.x + f.w - 0.01) / TILE);
+      let hit = false; for (let ty = y0; ty <= y1; ty++) if (solidAt(tx, ty)) { hit = true; break; }
+      if (hit) { endProj(f); return; }
+    } else if (f.vx < 0) {
+      const tx = Math.floor(f.x / TILE);
+      let hit = false; for (let ty = y0; ty <= y1; ty++) if (solidAt(tx, ty)) { hit = true; break; }
+      if (hit) { endProj(f); return; }
+    }
+    if (f.y + f.h < -40 || f.y > VIEW_H + 32) { f.dead = true; return; }
+    if (f.kind === 'thunder' && gameTime % 3 === 0) particles.push({ x: cx, y: cy, vx: -f.vx * 0.12, vy: (Math.random() - 0.5) * 1.2, t: 0, life: 8, c: Math.random() < 0.5 ? '#fcd800' : '#fcfcfc' });
   } else {
     f.x += f.vx;
     const midY = Math.floor((f.y + f.h / 2) / TILE);
-    if (f.vx > 0) {
-      if (solidAt(Math.floor((f.x + f.w) / TILE), midY)) { explodeFireball(f); return; }
-    } else if (solidAt(Math.floor(f.x / TILE), midY)) { explodeFireball(f); return; }
-    f.vy = Math.min(f.vy + 0.35, 5);
+    if (f.vx > 0) { if (solidAt(Math.floor((f.x + f.w - 0.01) / TILE), midY)) { endProj(f); return; } }
+    else if (f.vx < 0) { if (solidAt(Math.floor(f.x / TILE), midY)) { endProj(f); return; } }
+    f.vy = Math.min(f.vy + f.grav, 5);
     f.y += f.vy;
     if (f.vy > 0) {
       if (solidAt(Math.floor((f.x + f.w / 2) / TILE), Math.floor((f.y + f.h) / TILE))) {
         f.y = Math.floor((f.y + f.h) / TILE) * TILE - f.h;
-        f.vy = f.kind === 'fire' && f.lv >= 2 ? -3.8 : -3.2;
+        f.vy = -f.bounce;
       }
     } else if (solidAt(Math.floor((f.x + f.w / 2) / TILE), Math.floor(f.y / TILE))) {
-      explodeFireball(f); return;
+      endProj(f); return;
     }
   }
   for (const e of enemies) {
     if (e.dead || !e.active) continue;
-    if (f.hits.indexOf(e) !== -1) continue;
+    if (e.state === 'flip' || e.state === 'squish') continue;
+    if (!canHit(f, e)) continue;
     if (e.type === 'bowser') {
-      if (e.state === 'boss' && aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 8)) {
-        const dmg = f.kind === 'fire' && f.lv >= 3 ? 2 : 1;
-        damageBowser(e);
-        if (dmg > 1 && e.state === 'boss') damageBowser(e);
-        addScore(100, e.x + e.w / 2, e.y - 6);
-        if (f.kind === 'boom') f.hits.push(e); else { explodeFireball(f); return; }
-      }
+      if (e.state !== 'boss') continue;
+      if (!aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 8)) continue;
+      markHit(f, e);
+      const dmg = Math.max(1, f.dmg || 1);
+      for (let k = 0; k < dmg; k++) if (e.state === 'boss') damageBowser(e);
+      addScore(100, e.x + e.w / 2, e.y - 6);
+      if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
     }
     if (e.state === 'frozen') {
       if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
-      f.hits.push(e);
-      defeatEnemy(e, f.vx >= 0 ? 1 : -1, 200);
-      if (f.kind !== 'boom') { if (f.pierce > 0) { f.pierce--; continue; } explodeFireball(f); return; }
+      markHit(f, e);
+      defeatEnemy(e, f.dir || 1, 200);
+      if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
     }
     if (e.type === 'piranha') {
       if (!piranhaExposed(e)) continue;
       if (!aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 4)) continue;
-      f.hits.push(e);
-      const dir = f.vx >= 0 ? 1 : -1;
+      markHit(f, e);
       addScore(200, e.x + e.w / 2, e.y - 4);
-      e.state = 'flip'; e.vy = -5; e.vx = dir * 0.8;
-      if (f.kind === 'thunder') thunderChain(f, e);
+      e.state = 'flip'; e.vy = -5; e.vx = (f.dir || 1) * 0.8;
+      if (f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
       if (f.splash > 0) fireSplash(f, e);
-      if (f.kind !== 'boom') { if (f.pierce > 0) { f.pierce--; continue; } explodeFireball(f); return; }
+      if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
     }
     if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
     if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
-    f.hits.push(e);
-    if (f.kind === 'ice' && (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') && (e.state === 'walk' || e.state === 'fly')) {
-      e.state = 'frozen'; e.timer = 300; e.vx = 0;
-      addScore(100, e.x + e.w / 2, e.y - 4);
-      sfx.freeze();
-      if (f.pierce > 0) { f.pierce--; continue; }
-      explodeFireball(f); return;
+    markHit(f, e);
+    if (f.kind === 'ice') {
+      if (!tryFreeze(e)) {
+        addScore(100, e.x + e.w / 2, e.y - 4);
+        e.state = 'flip'; e.vy = -5.5; e.vx = (f.dir || 1) * 0.8;
+        sfx.kick();
+      }
+      if (f.frost > 0) frostAround(f, e);
+      if (!keepAfterHit(f)) { endProj(f); return; }
+      continue;
     }
-    const dir = f.vx >= 0 ? 1 : -1;
     const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
     if (e.type === 'hammer') unlockAchv('hammer');
     addScore(pts, e.x + e.w / 2, e.y - 4);
-    e.state = 'flip'; e.vy = -5.5; e.vx = dir * 0.8;
+    e.state = 'flip'; e.vy = -5.5; e.vx = (f.dir || 1) * 0.8;
     sfx.kick();
-    if (f.kind === 'thunder') thunderChain(f, e);
+    if (f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
     if (f.splash > 0) fireSplash(f, e);
-    if (f.kind !== 'boom') {
-      if (f.pierce > 0) { f.pierce--; continue; }
-      explodeFireball(f); return;
-    }
+    if (!keepAfterHit(f)) { endProj(f); return; }
   }
 }
 
@@ -2141,7 +2441,7 @@ function hurtPlayer() {
   runStats.damaged = true;
   if (p.power === 'small') { killPlayer(); return; }
   const feet = p.y + p.h;
-  p.power = 'small'; p.h = 16; p.y = feet - 16; p.fireLv = 1;
+  p.power = 'small'; p.h = 16; p.y = feet - 16; p.atkLv = 1; p.shootCd = 0;
   p.invuln = 120; p.transform = 20;
   sfx.shrink();
 }
@@ -2846,9 +3146,10 @@ function step() {
   updateBossFires();
   if (mode !== 'play') return;
 
+  if (p.shootCd > 0) p.shootCd--;
   if (input.runEdge || gp.runEdge) {
     input.runEdge = false; gp.runEdge = false;
-    if (p.power === 'fire' || p.power === 'ice' || p.power === 'thunder' || p.power === 'boom') shootFireball();
+    if (ATK_DEFS[p.power]) shootFireball();
   }
   if (p.onGround) combo = 0;
 }
@@ -3201,14 +3502,16 @@ function drawPlayer(g, camX) {
   if (p.transform > 0 && p.power !== 'small' && Math.floor(p.transform / 2) % 2 === 0) {
     img = (p.power === 'small' || p.power === 'big' ? SPR.bigFire : SPR.big).idle;
   }
-  /* 火焰 Lv.2 / Lv.3 光环：脚下与身周闪烁火星 */
-  if (p.power === 'fire' && (p.fireLv || 1) >= 2) {
-    const lv = p.fireLv || 1;
+  /* 攻击形态光环：2 级以上身周环绕形态色粒子（等级越高粒子越多越远） */
+  if (ATK_DEFS[p.power] && (p.atkLv || 1) >= 2) {
+    const lv = p.atkLv || 1;
     const fx = Math.round(p.x + p.w / 2 - camX), fy = Math.round(p.y + p.h / 2);
-    const rad = lv >= 3 ? 12 : 10;
-    for (let i = 0; i < (lv >= 3 ? 3 : 2); i++) {
-      const a = gameTime * 0.16 + i * 2.1;
-      px(g, Math.round(fx + Math.cos(a) * rad), Math.round(fy + Math.sin(a) * rad), 2, 2, i % 2 ? (lv >= 3 ? '#fcfcfc' : '#fcd800') : '#f86018');
+    const rad = 10 + Math.min(6, lv);
+    const cols = p.power === 'fire' ? ['#fcd800', '#f86018'] : p.power === 'ice' ? ['#d8f8ff', '#7ce0fc'] : p.power === 'thunder' ? ['#fcd800', '#fcfcfc'] : ['#93dc00', '#fcd800'];
+    const cnt = 2 + Math.min(4, Math.floor(lv / 3));
+    for (let i = 0; i < cnt; i++) {
+      const a = gameTime * 0.16 + (i * Math.PI * 2) / cnt;
+      px(g, Math.round(fx + Math.cos(a) * rad), Math.round(fy + Math.sin(a) * rad), 2, 2, i % 2 ? cols[1] : cols[0]);
     }
   }
   const sh = img.height;
@@ -3332,25 +3635,161 @@ function drawItem(g, it, camX) {
   else if (it.type === 'boomflower') g.drawImage(SPR.boomFlower[Math.floor(gameTime / 6) % 4], sx, sy);
   else g.drawImage(SPR.flower[Math.floor(gameTime / 6) % 4], sx, sy);
 }
+/* 火凤凰：28×20 像素巨鸟（扇翅两帧） */
+function drawPhoenix(g, cx, cy, dir, fr) {
+  g.save();
+  g.translate(cx, cy);
+  g.scale(dir, 1);
+  const flap = fr % 2;
+  /* 身体 + 白色腹部 */
+  px(g, -10, -5, 20, 10, '#f86018');
+  px(g, -8, -4, 16, 8, '#fcd800');
+  px(g, -4, 0, 10, 4, '#fcfcfc');
+  /* 头冠 + 喙 + 眼 */
+  px(g, 7, -9, 5, 4, '#f86018');
+  px(g, 8, -6, 6, 7, '#fcd800');
+  px(g, 13, -4, 6, 3, '#f86018');
+  px(g, 15, -3, 3, 1, '#fcfcfc');
+  px(g, 10, -5, 2, 2, '#000000');
+  /* 后掠双翼（扇动两帧） */
+  if (flap) {
+    px(g, -12, -17, 10, 4, '#f86018'); px(g, -16, -12, 12, 4, '#fcd800'); px(g, -7, -16, 6, 3, '#fcfcfc');
+    px(g, -12, 9, 10, 4, '#f86018'); px(g, -16, 4, 12, 4, '#fcd800'); px(g, -7, 9, 6, 3, '#fcfcfc');
+  } else {
+    px(g, -15, -11, 13, 4, '#f86018'); px(g, -13, -11, 10, 2, '#fcd800');
+    px(g, -15, 6, 13, 4, '#f86018'); px(g, -13, 7, 10, 3, '#fcd800');
+  }
+  /* 三道火焰尾羽 */
+  px(g, -23 + flap, -5, 9, 2, '#f86018');
+  px(g, -19 - flap, -1, 9, 2, '#fcd800');
+  px(g, -23 + flap, 3, 9, 2, '#f86018');
+  g.restore();
+}
 function drawFireball(g, f, camX) {
   const fr = Math.floor(gameTime / 3) % 4;
   const fx = Math.round(f.x - camX), fy = Math.round(f.y);
-  if (f.kind === 'boom') {
-    g.save();
-    g.translate(fx + f.w / 2, fy + f.h / 2);
-    g.rotate(f.spin || 0);
-    g.drawImage(SPR.boom[Math.floor(gameTime / 4) % 2], -4, -4);
-    g.restore();
-    return;
-  }
-  const img = f.kind === 'ice' ? SPR.iceBall[fr] : f.kind === 'thunder' ? SPR.thunderBall[fr] : SPR.fire[fr];
-  if (f.w === 8 && f.h === 8) g.drawImage(img, fx, fy);
-  else g.drawImage(img, fx, fy, f.w, f.h);
-  if (f.kind === 'fire' && f.lv >= 2) {
-    /* 升级火球：外圈火花 */
-    for (let i = 0; i < 2; i++) {
-      const a = gameTime * 0.3 + i * 3.1;
-      px(g, Math.round(fx + f.w / 2 + Math.cos(a) * (f.w / 2 + 2)), Math.round(fy + f.h / 2 + Math.sin(a) * (f.h / 2 + 2)), 2, 2, f.lv >= 3 ? '#fcfcfc' : '#fcd800');
+  const cx = Math.round(fx + f.w / 2), cy = Math.round(fy + f.h / 2);
+  const dir = f.dir || (f.vx >= 0 ? 1 : -1);
+  switch (f.style) {
+    case 'wave': {
+      /* 月牙烈焰波：三道叠层弧刃 */
+      const c = f.kind === 'ice' ? ['#ffffff', '#7ce0fc', '#3cbcfc'] : ['#fcfcfc', '#fcd800', '#f86018'];
+      const ph = Math.floor(gameTime / 3) % 2;
+      for (let i = -1; i <= 1; i++) {
+        const yy = cy + i * 7;
+        const ww = 6 - Math.abs(i) * 2;
+        px(g, cx - dir * 7 + ph * 2 * dir, yy - 3, ww + 2, 6, c[2]);
+        px(g, cx - dir * 2 + ph * 2 * dir, yy - 3, ww + 4, 6, c[1]);
+        px(g, cx + dir * 4, yy - 2, Math.max(2, ww - 2), 4, c[0]);
+      }
+      px(g, cx - dir * 10, cy - 1, 4, 2, c[2]);
+      break;
+    }
+    case 'phoenix': drawPhoenix(g, cx, cy, dir, fr); break;
+    case 'meteor': {
+      const c = f.kind === 'ice' ? ['#d8f8ff', '#7ce0fc', '#3cbcfc'] : ['#fcfcfc', '#fcd800', '#f86018'];
+      px(g, fx, fy + 2, f.w, f.h - 4, c[2]);
+      px(g, fx + 1, fy + 1, f.w - 2, f.h - 2, c[1]);
+      px(g, fx + 2, fy + 2, f.w - 4, f.h - 4, c[0]);
+      /* 向上拖尾 */
+      px(g, cx - 2, fy - 5, 4, 6, c[2]);
+      px(g, cx - 1, fy - 10, 2, 6, c[1]);
+      px(g, cx - 1, fy - 14, 2, 5, c[0]);
+      break;
+    }
+    case 'bolt': {
+      if (f.h > f.w) {
+        /* 竖直天雷 */
+        for (let y = 0; y < f.h; y += 6) {
+          const ox = ((y / 6) % 2 ? 1 : -1) * 2;
+          px(g, cx + ox - 3, fy + y, 6, 6, '#fcd800');
+          px(g, cx + ox - 1, fy + y + 1, 2, 4, '#fcfcfc');
+        }
+        px(g, cx - 5, fy + f.h - 3, 10, 3, '#fcfcfc');
+      } else {
+        const img = SPR.thunderBall[fr];
+        g.drawImage(img, fx, fy, f.w, f.h);
+        for (let i = 1; i <= 3; i++) px(g, cx - dir * (i * 5) - 1, cy - 1 + (i % 2 ? 2 : -2), 3, 2, i % 2 ? '#fcfcfc' : '#fcd800');
+      }
+      break;
+    }
+    case 'orb': {
+      px(g, cx - 5, cy - 5, 10, 10, '#3cbcfc');
+      px(g, cx - 3, cy - 3, 6, 6, '#fcd800');
+      px(g, cx - 2, cy - 2, 4, 4, '#fcfcfc');
+      const a = gameTime * 0.4;
+      px(g, Math.round(cx + Math.cos(a) * 7 - 1), Math.round(cy + Math.sin(a) * 7 - 1), 2, 2, '#fcd800');
+      px(g, Math.round(cx - Math.cos(a) * 7 - 1), Math.round(cy - Math.sin(a) * 7 - 1), 2, 2, '#fcd800');
+      break;
+    }
+    case 'shard': {
+      /* 冰棱菱形 */
+      const half = Math.max(1, Math.round(f.h / 2));
+      for (let i = 0; i < half; i++) {
+        const ww = Math.max(1, Math.round(((half - i) / half) * (f.w / 2)));
+        px(g, cx - ww, fy + i, ww * 2, 1, '#d8f8ff');
+        px(g, cx - ww, fy + f.h - 1 - i, ww * 2, 1, '#7ce0fc');
+      }
+      px(g, cx - 1, cy - 1, 2, 2, '#ffffff');
+      px(g, cx - dir * (f.w / 2 + 2), cy - 1, 3, 2, '#7ce0fc');
+      break;
+    }
+    case 'lance': {
+      px(g, fx + 2, cy - 2, f.w - 4, 4, '#7ce0fc');
+      px(g, fx + 2, cy - 1, f.w - 4, 2, '#d8f8ff');
+      px(g, dir > 0 ? fx + f.w - 5 : fx, cy - 3, 5, 6, '#ffffff');
+      for (let i = 1; i <= 2; i++) px(g, cx - dir * (f.w / 2 + i * 4), cy - 1, 4, 2, '#7ce0fc');
+      break;
+    }
+    case 'ring': case 'fxring': {
+      const rr = Math.max(4, Math.round(f.w / 2));
+      const col = f.kind === 'ice' ? '#7ce0fc' : '#fcd800';
+      const steps = Math.max(16, rr);
+      for (let i = 0; i < steps; i++) {
+        const a = (Math.PI * 2 * i) / steps;
+        px(g, Math.round(cx + Math.cos(a) * rr) - 1, Math.round(cy + Math.sin(a) * rr) - 1, 2, 2, i % 2 ? '#ffffff' : col);
+      }
+      break;
+    }
+    case 'saw': {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(f.spin || 0);
+      const R = Math.round(f.w / 2);
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        px(g, Math.round(Math.cos(a) * R) - 2, Math.round(Math.sin(a) * R) - 2, 4, 4, '#93dc00');
+        px(g, Math.round(Math.cos(a) * (R - 3)) - 3, Math.round(Math.sin(a) * (R - 3)) - 3, 6, 6, '#1b9d00');
+      }
+      px(g, -3, -3, 6, 6, '#fcd800');
+      px(g, -1, -1, 2, 2, '#fcfcfc');
+      g.restore();
+      break;
+    }
+    case 'boomer': case 'boom': {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(f.spin || 0);
+      const sz = Math.max(8, f.w);
+      g.drawImage(SPR.boom[Math.floor(gameTime / 4) % 2], -sz / 2, -sz / 2, sz, sz);
+      g.restore();
+      break;
+    }
+    default: {
+      const img = f.kind === 'ice' ? SPR.iceBall[fr] : f.kind === 'thunder' ? SPR.thunderBall[fr] : SPR.fire[fr];
+      g.drawImage(img, fx, fy, f.w, f.h);
+      if (f.kind === 'fire' && f.w >= 12) {
+        for (let i = 0; i < 2; i++) {
+          const a = gameTime * 0.3 + i * 3.1;
+          px(g, Math.round(cx + Math.cos(a) * (f.w / 2 + 2)), Math.round(cy + Math.sin(a) * (f.h / 2 + 2)), 2, 2, i % 2 ? '#fcfcfc' : '#fcd800');
+        }
+      }
+      if (f.kind === 'ice' && f.w >= 12) {
+        for (let i = 0; i < 2; i++) {
+          const a = gameTime * 0.3 + i * 3.1;
+          px(g, Math.round(cx + Math.cos(a) * (f.w / 2 + 2)), Math.round(cy + Math.sin(a) * (f.h / 2 + 2)), 2, 2, '#ffffff');
+        }
+      }
     }
   }
 }
@@ -3391,10 +3830,10 @@ function drawHUD(g) {
   drawText(g, 'TIME', 200, 8, '#ffffff', null);
   drawText(g, pad(Math.ceil(timeLeft), 3), 208, 16, timeLeft < 100 ? '#fcd800' : '#ffffff', null);
   const PWR_TAGS = {
-    fire: (p) => ({ t: 'FIRE' + (p.fireLv || 1), c: (p.fireLv || 1) >= 3 ? '#fc9838' : '#fcd800' }),
-    ice: () => ({ t: 'ICE', c: '#7ce0fc' }),
-    thunder: () => ({ t: 'BOLT', c: '#fcd800' }),
-    boom: () => ({ t: 'BOOM', c: '#93dc00' }),
+    fire: (p) => ({ t: 'FIRE' + (p.atkLv || 1), c: (p.atkLv || 1) >= 9 ? '#fc9838' : '#fcd800' }),
+    ice: (p) => ({ t: 'ICE' + (p.atkLv || 1), c: '#7ce0fc' }),
+    thunder: (p) => ({ t: 'BOLT' + (p.atkLv || 1), c: '#fcd800' }),
+    boom: (p) => ({ t: 'BOOM' + (p.atkLv || 1), c: '#93dc00' }),
   };
   const tag = player && PWR_TAGS[player.power] ? PWR_TAGS[player.power](player) : null;
   if (tag) drawText(g, tag.t, 24, 24, tag.c, '#000000');
@@ -3737,26 +4176,52 @@ function devSetPower(kind) {
   const p = player;
   const feet = p.y + p.h;
   p.power = kind;
-  p.fireLv = 1;
   p.h = kind === 'small' ? 16 : 28;
   p.y = feet - p.h;
   p.transform = 16;
-  const names = { small: '🍄 小马里奥', big: '🍄 大马里奥', fire: '🔥 火焰形态 Lv.1', ice: '❄ 冰冻形态', thunder: '⚡ 雷电形态', boom: '🪃 回旋镖形态' };
-  showToast(names[kind] || kind);
+  p.shootCd = 0;
+  if (!ATK_DEFS[kind]) { /* 非攻击形态时回到 Lv.1 */
+    p.atkLv = 1;
+    showToast(kind === 'small' ? '🍄 小马里奥' : '🍄 大马里奥');
+  } else {
+    p.atkLv = clamp(p.atkLv || 1, 1, 9);
+    const info = atkInfo(kind, p.atkLv);
+    showToast(ATK_NAMES[kind] + ' 形态 Lv.' + info.lv + ' · ' + info.name);
+  }
+  sfx.powerup();
+}
+/* 开发者模式：直接设置当前攻击形态等级（1-9）；非攻击形态时自动切到火焰形态 */
+function devSetAtkLv(kind, n) {
+  if (mode !== 'play' || !player || player.hidden) { showToast('仅游戏中可调整攻击等级'); return; }
+  const p = player;
+  const feet = p.y + p.h;
+  const lv = clamp(n | 0, 1, 9);
+  if (kind && ATK_DEFS[kind] && p.power !== kind) {
+    p.power = kind; p.h = 28; p.y = feet - 28; p.transform = 16;
+  } else if (!ATK_DEFS[p.power]) {
+    p.power = 'fire'; p.h = 28; p.y = feet - 28; p.transform = 16;
+  }
+  const form = p.power;
+  p.atkLv = lv;
+  p.shootCd = 0;
+  unlockAchv(form);
+  if (lv >= 9) unlockAchv('atk9');
+  if (form === 'fire' && lv >= 3) unlockAchv('fire3');
+  const info = atkInfo(form, lv);
+  showToast(ATK_NAMES[form] + ' Lv.' + lv + ' · ' + info.name + '：' + info.desc);
   sfx.powerup();
 }
 function devAction(a) {
   if (a === 'close') { setDevMode(false); return; }
   if (a === 'p-small' || a === 'p-big' || a === 'p-fire' || a === 'p-ice' || a === 'p-thunder' || a === 'p-boom') { devSetPower(a.slice(2)); return; }
-  if (a === 'fire-max') {
-    if (mode !== 'play' || !player || player.hidden) { showToast('仅游戏中可切换形态'); return; }
-    const p = player; const feet = p.y + p.h;
-    p.power = 'fire'; p.fireLv = 3; p.h = 28; p.y = feet - 28; p.transform = 16;
-    unlockAchv('fire'); unlockAchv('fire3');
-    showToast('☄️ 火焰形态 Lv.3（烈焰风暴）');
-    sfx.powerup();
+  if (a === 'atk-next') {
+    if (mode !== 'play' || !player || player.hidden) { showToast('仅游戏中可调整攻击等级'); return; }
+    devSetAtkLv(null, Math.min(9, (player.atkLv || 1) + 1));
     return;
   }
+  if (a === 'atk-max') { devSetAtkLv(null, 9); return; }
+  if (a.indexOf('atk-') === 0) { const n = parseInt(a.slice(4), 10); if (n >= 1 && n <= 9) { devSetAtkLv(null, n); return; } }
+  if (a === 'fire-max') { devSetAtkLv('fire', 9); return; }
   if (a === 'unlock-all') {
     progress.unlocked = LEVEL_LIST.length - 1; saveProgress();
     if (overlayKind === 'title') setOverlay('title');
@@ -4019,7 +4484,7 @@ window.__MARIO__ = {
         mode, paused, overlay: overlayKind, score, coins, lives, time: +timeLeft.toFixed(1),
         level: levelIndex, world: LEVEL_LIST[levelIndex].world, theme: currentTheme,
         x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
-        w: player.w, h: player.h, power: player.power, fireLv: player.fireLv || 1, onGround: player.onGround, facing: player.facing,
+        w: player.w, h: player.h, power: player.power, atkLv: player.atkLv || 1, fireLv: player.atkLv || 1, shootCd: player.shootCd || 0, onGround: player.onGround, facing: player.facing,
         star: player.star, ride: !!player.ride,
         cam: +camera.x.toFixed(1), enemies: enemies.filter((e) => e.active && !e.dead).length,
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
@@ -4050,10 +4515,12 @@ window.__MARIO__ = {
     clearEnemies() { enemies.forEach((e) => { e.dead = true; }); },
     clearWalkers() { enemies.forEach((e) => { if (e.type !== 'piranha') e.dead = true; }); },
     teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, MAX_CAM_X); },
-    power(p) { const feet = player.y + player.h; player.power = p; player.fireLv = 1; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; },
-    fireLv(n) { player.fireLv = clamp(n | 0 || 1, 1, 3); },
+    power(p) { const feet = player.y + player.h; player.power = p; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; player.shootCd = 0; },
+    fireLv(n) { player.atkLv = clamp(n | 0 || 1, 1, 9); },
+    atkLv(kind, n) { if (kind && ATK_DEFS[kind]) { const feet = player.y + player.h; player.power = kind; if (kind !== 'small') { player.h = 28; player.y = feet - 28; } } player.atkLv = clamp((n === undefined ? kind : n) | 0 || 1, 1, 9); player.shootCd = 0; },
+    atkTable(kind, lv) { const d = atkDef(kind, lv); return d ? { name: d.n, desc: d.d, cap: d.cap, shots: d.shots.length, global: !!d.global, modes: d.shots.map((s) => s.mode || 'ball'), styles: d.shots.map((s) => s.st || 'ball') } : null; },
     shoot() { shootFireball(); },
-    projs() { return fireballs.filter((f) => !f.dead).map((f) => ({ kind: f.kind, x: +f.x.toFixed(1), y: +f.y.toFixed(1), w: f.w, h: f.h, vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), lv: f.lv, pierce: f.pierce, t: f.t, hits: f.hits.length })); },
+    projs() { return fireballs.filter((f) => !f.dead).map((f) => ({ kind: f.kind, style: f.style, mode: f.mode, x: +f.x.toFixed(1), y: +f.y.toFixed(1), w: f.w, h: f.h, vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), lv: f.lv, pierce: f.pierce, splash: f.splash, frost: f.frost, chain: f.chain, dmg: f.dmg, t: f.t, ttl: f.ttl, hits: f.hits.length, child: !!f.child })); },
     applyPower(k) { applyPower(k); },
     hurt() { hurtPlayer(); },
     pickItem(t) { items.push({ type: t, x: player.x + player.w / 2 - 8, y: player.y, w: 16, h: 16, vx: 0, vy: 0, emerge: 0, dead: false }); },
