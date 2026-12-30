@@ -1,0 +1,24 @@
+name: sync2
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: fetch
+        run: |
+          curl -fsSL -o index.html "https://aka.doubaocdn.com/s/KNV62mUzxU"
+          curl -fsSL -o README.md "https://aka.doubaocdn.com/s/pdwV2YzJUi"
+          curl -fsSL -o preview.png "https://aka.doubaocdn.com/s/8zoqnzUnLN"
+      - name: push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html README.md preview.png
+          git commit -m "chore: sync game assets (expert review fixes)" || echo "no changes"
+          git push origin HEAD:main
+          git push origin HEAD:gh-pages --force
