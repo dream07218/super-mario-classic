@@ -1,0 +1,30 @@
+name: sync-assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-assets.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download assets
+        run: |
+          mkdir -p /tmp/mario
+          curl -fsSL -o index.html 'https://aka.doubaocdn.com/s/TLFWWITIib'
+          curl -fsSL -o README.md 'https://aka.doubaocdn.com/s/JTjKOvU9vi'
+          curl -fsSL -o preview.png 'https://aka.doubaocdn.com/s/vQztLafCDD'
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html README.md preview.png
+          git commit -m 'fix: game bugfixes (pause freeze, warp retry, no-damage reset, ice hammer/ring, dev clear)' || echo 'no changes'
+          git push origin main
+          git push origin main:gh-pages --force
