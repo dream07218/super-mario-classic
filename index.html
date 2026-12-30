@@ -78,6 +78,17 @@
   .level-btn b { font-family: Consolas, "Courier New", monospace; color: #fcd800; font-size: 13px; letter-spacing: 1px; }
   .level-btn span { font-size: 11px; color: #b9c4f2; letter-spacing: .5px; }
   .level-btn:hover { border-color: #fcd800; background: #26326e; transform: translateY(-1px); }
+  /* 8 世界 32 关：标题页紧凑网格，按世界顺序排列，可滚动 */
+  .classic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: 430px; max-height: 34vh; overflow-y: auto; padding: 2px; }
+  .classic-grid .level-btn { min-width: 0; padding: 3px 4px; gap: 0; border-width: 1.5px; border-radius: 6px; }
+  .classic-grid .level-btn b { font-size: 11.5px; }
+  .classic-grid .level-btn span { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .title-panel { max-height: 94vh; overflow-y: auto; padding-right: 4px; }
+  .story-box {
+    max-width: min(460px, 86vw); padding: 8px 14px; border: 2px solid #fcd800; border-radius: 8px;
+    background: rgba(30,20,70,.85); color: #fff3b0; font-size: 13px; line-height: 1.6; text-align: left;
+  }
+  .world-tag { font-family: Consolas, monospace; font-size: 10px; color: #9fb0ff; letter-spacing: 1px; margin-right: 5px; }
   .leaderboard {
     min-width: min(250px, 80vw); background: rgba(10,14,38,.72); border: 1px solid #3c4a92;
     border-radius: 8px; padding: 7px 12px; font-size: 11.5px; color: #c6cffa;
@@ -277,10 +288,10 @@
     <span><kbd>空格</kbd> / <kbd>↑</kbd> 跳跃</span>
     <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 发射攻击（火 / 冰 / 雷 / 镖）</span>
     <span><kbd>P</kbd> 暂停</span>
-    <span><kbd>1</kbd>–<kbd>8</kbd> 选关</span>
+    <span><kbd>1</kbd>–<kbd>8</kbd> 快速选关</span>
     <span><kbd>M</kbd> 静音</span>
     <span><kbd>`</kbd> 开发者模式</span>
-    <span class="note">同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
+    <span class="note">8 世界 32 关 · 同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
   </div>
 </div>
 <div id="toasts"></div>
@@ -566,6 +577,9 @@ const PAL_FROZEN = Object.assign({}, PAL, { o: '#3cbcfc', p: '#d8f4fc', g: '#3cb
 /* 沙漠 / 城堡瓦片调色板 */
 const PAL_DESERT = Object.assign({}, PAL, { o: '#d88c28', p: '#f8dc98', d: '#a05000' });
 const PAL_CASTLE = Object.assign({}, PAL, { o: '#6c7c8c', p: '#b8c8d8', d: '#3c4c5c' });
+/* 冰雪关瓦片（冰蓝） / 刺甲龟（Buzzy）配色 */
+const PAL_ICE_TILE = Object.assign({}, PAL, { o: '#5ab8f0', p: '#e8fcff', k: '#143c78', d: '#2c84c8' });
+const PAL_BUZZY = Object.assign({}, PAL, { g: '#3cbcfc', w: '#0000bc', s: '#fcfcfc' });
 
 function _paint(rows, pal, w, h) {
   const c = document.createElement('canvas');
@@ -677,6 +691,42 @@ Object.assign(SPR, {
       '...rrrrwwwrrrrr.', '.....rrrrr..rr..', '................', '................',
     ], { k: '#000000', w: '#fcfcfc', r: '#d82800' }, 16, 12),
   ],
+  /* 原版经典敌人：刺甲龟 Buzzy Beetle（防火）/ 刺刺龟 Spiny（不可踩）/ 熔岩泡 Podoboo / 云上投蛋龟 Lakitu 与刺蛋 */
+  buzzy: [_spr('koopa1', PAL_BUZZY), _spr('koopa2', PAL_BUZZY)],
+  buzzyShell: _spr('shell', PAL_BUZZY),
+  spiny: [
+    _paint([
+      '...w...ww...w...', '..www.wwww.www..', '.kwwwwwwwwwwwwk.', '.wrrrrrrrrrrrrw.',
+      'wwrrwwrrrrwwrrww', '.wrrrrrrrrrrrrw.', '.wrrRRrrrrRRrrw.', '.kwwwwwwwwwwwwk.',
+      '..kyyyyyyyyyyk..', '.yyywwwyywwwyyy.', '.yywkkwyywkkwyy.', '.yyywwwyywwwyyy.',
+      '..yyyykkkkyyyy..', '..oyyyyyyyyyyo..', '...ooo....ooo...', '..kkkk....kkkk..',
+    ], { k: '#000000', r: '#d82800', R: '#fc7460', w: '#fcfcfc', y: '#f8b800', o: '#ac7c00' }, 16, 16),
+    _paint([
+      '...w...ww...w...', '..www.wwww.www..', '.kwwwwwwwwwwwwk.', '.wrrrrrrrrrrrrw.',
+      'wwrrwwrrrrwwrrww', '.wrrrrrrrrrrrrw.', '.wrrRRrrrrRRrrw.', '.kwwwwwwwwwwwwk.',
+      '..kyyyyyyyyyyk..', '.yyywwwyywwwyyy.', '.yywkkwyywkkwyy.', '.yyywwwyywwwyyy.',
+      '..yyyykkkkyyyy..', '..oyyyyyyyyyyo..', '..ooo......ooo..', '.kkkk......kkkk.',
+    ], { k: '#000000', r: '#d82800', R: '#fc7460', w: '#fcfcfc', y: '#f8b800', o: '#ac7c00' }, 16, 16),
+  ],
+  podoboo: [
+    _paint([
+      '.......rr.......', '......rrrr......', '.....rryyrr.....', '....rrywwyyr....',
+      '....rywwwwyr....', '...rrykwwkyyr...', '...ryykwwkyyr...', '..rryywwwwyyyr..',
+      '..ryyywwwwyyyr..', '..ryyyywwyyyyy..', '.rryyyywwyyyyyr.', '.ryyyyyyyyyyyyr.',
+      '.rryyyyyyyyyyrr.', '..rrrrrrrrrrrr..', '...rrrrrrrrrr...', '....rrr..rrr....',
+    ], { r: '#d82800', y: '#f8b800', w: '#fcfcfc', k: '#000000' }, 16, 16),
+    _paint([
+      '.......rr.......', '......rrrr......', '.....rryyrr.....', '....rrywwyyr....',
+      '....rrywwyyr....', '...rrykwwkyyr...', '...ryykwwkyyr...', '..rryywwwwyyyr..',
+      '..ryyyywwyyyyy..', '.rryyyywwyyyyyr.', '.ryyyyywwyyyyyr.', '.ryyyyyyyyyyyyr.',
+      '.rryyyyyyyyyyrr.', '..rrrrrrrrrrrr..', '...rrrrrrrrrr...', '....rrr..rrr....',
+    ], { r: '#d82800', y: '#f8b800', w: '#fcfcfc', k: '#000000' }, 16, 16),
+  ],
+  lakitu: null,
+  egg: _paint([
+    '..rrrrrr..', '.rwwwwwwr.', 'rwwkwwkwwr', 'rwwwwwwwwr',
+    'rwwwwwwwwr', 'rwwwwwwwwr', '.rwwwwwwr.', '..rrrrrr..',
+  ], { r: '#d82800', w: '#fcfcfc', k: '#000000' }, 10, 10),
 });
 
 /* 原版瓦片（16×16） */
@@ -724,6 +774,12 @@ const TILE_WATER = {
   bricks: _paint(TILD.bricks.slice(2), PAL_WATER, 16, 16),
   hard: _paint(TILD.hard.slice(2), PAL_WATER, 16, 16),
 };
+/* 冰雪关配色（冰晶蓝白） */
+const TILE_ICE = {
+  ground: _paint(TILD.ground.slice(2), PAL_ICE_TILE, 16, 16),
+  bricks: _paint(TILD.bricks.slice(2), PAL_ICE_TILE, 16, 16),
+  hard: _paint(TILD.hard.slice(2), PAL_ICE_TILE, 16, 16),
+};
 /* 炮台（原版 tiles cannon） / 冰冻花块（问号块冰蓝配色） */
 TILE_IMG.cannon = _til('cannon');
 TILE_IMG.iceBlock = ['chance1', 'chance2', 'chance3'].map((n) => _paint(TILD[n].slice(2), Object.assign({}, PAL, { o: '#1c7cfc', y: '#7ce0fc', d: '#0038a8', q: '#0038a8', k: '#001848' }), 16, 16));
@@ -761,6 +817,23 @@ const BG_IMG = {
     ['bricks', 'bricks', 'tile_black', 'bricks', 'bricks'],
   ]),
 };
+/* Lakitu 云上投蛋龟：在 BG_IMG 之后拼装（白云座驾 + 戴护目镜的龟骑手） */
+SPR.lakitu = (() => {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 34;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(BG_IMG.cloud1, 0, 12, 48, 32, 0, 12, 32, 20);
+  /* 18×18 骑手：黄橙皮肤 + 白色护目镜 + 绿壳白边 */
+  const rider = _paint([
+    '......ssss......', '.....ssssss.....', '....ssssssss....',
+    '...swwwsswwws...', '...swkwsswkws...', '...swkwsswkws...',
+    '...swwwsswwws...', '....ssssssss....', '.....ssssss.....',
+    '....gggggggg....', '...ggllggllgg...', '..gggggggggggg..',
+    '..gggggggggggg..', '.sggggggggggggs.', '.ssggggggggggss.',
+    '..wwwwwwwwwwww..', '...ss......ss...', '..sss......sss..',
+  ], { s: '#f8b800', w: '#fcfcfc', k: '#000000', g: '#1b9d00', l: '#93dc00' }, 16, 18);
+  g.drawImage(rider, 8, 0);
+  return c;
+})();
 
 /* HUD 白色小金币图标 8×8 */
 const HUD_COIN = (() => {
@@ -822,7 +895,28 @@ function makeEnemies(spawns, plants) {
         active: false, dead: false, flipDir: 1,
       };
     }
-    const koopa = s.t === 'koopa' || s.t === 'para' || s.t === 'hammer';
+    if (s.t === 'lakitu') {
+      return {
+        type: 'lakitu', x: s.x * TILE, y: 2 * TILE, baseY: 2 * TILE, w: 14, h: 22,
+        vx: -0.6 * spd, vy: 0, state: 'fly', timer: 0, throwT: 80,
+        active: false, dead: false, flipDir: 1,
+      };
+    }
+    if (s.t === 'podoboo') {
+      const by = (s.y !== undefined ? s.y : 13) * TILE;
+      return {
+        type: 'podoboo', x: s.x * TILE, y: by + 14, baseY: by, w: 12, h: 12,
+        vx: 0, vy: 0, state: 'pod', timer: Math.abs(Math.round(s.x * 9)) % 170,
+        active: false, dead: false, flipDir: 1,
+      };
+    }
+    if (s.t === 'spiny') {
+      return {
+        type: 'spiny', x: s.x * TILE, y: GROUND_Y - 14, w: 14, h: 14,
+        vx: (s.vx || -0.65) * spd, vy: 0, state: 'walk', timer: 0, active: false, dead: false, flipDir: 1,
+      };
+    }
+    const koopa = s.t === 'koopa' || s.t === 'para' || s.t === 'hammer' || s.t === 'buzzy';
     if (s.t === 'squid' || s.t === 'cheep') {
       const aquatic = s.t === 'squid';
       const w = 14, h = aquatic ? 22 : 10;
@@ -1359,19 +1453,92 @@ function buildLevel8() {
   };
 }
 
-const LEVEL_DEFS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8];
-const LEVEL_LIST = [
-  { world: '1-1', name: '蘑菇平原' },
-  { world: '1-2', name: '地下砖窟' },
-  { world: '1-3', name: '云端赛道' },
-  { world: '2-1', name: '烈日沙丘' },
-  { world: '2-2', name: '熔岩洞窟' },
-  { world: '2-3', name: '浮空云道' },
-  { world: '2-4', name: '库巴城堡' },
-  { world: '3-1', name: '海底奇境' },
+/* ---------- 回归原作：8 世界 × 4 关 = 32 关（每世界第 4 关为城堡 Boss 战） ---------- */
+const LEVEL_BUILDERS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8];
+/* base 为关卡骨架索引：0 草原 / 1 地下 / 2 云端 / 3 沙漠 / 4 熔岩洞 / 5 暮色云道 / 6 城堡 / 7 海底 */
+const CLASSIC_LEVELS = [
+  { world: '1-1', name: '蘑菇平原', base: 0 },
+  { world: '1-2', name: '地下砖窟', base: 1 },
+  { world: '1-3', name: '云端赛道', base: 2 },
+  { world: '1-4', name: '王宫前哨', base: 6 },
+  { world: '2-1', name: '烈日沙丘', base: 3 },
+  { world: '2-2', name: '绿洲海底', base: 7 },
+  { world: '2-3', name: '流沙金字塔', base: 3 },
+  { world: '2-4', name: '沙之城堡', base: 6 },
+  { world: '3-1', name: '珊瑚浅滩', base: 7 },
+  { world: '3-2', name: '海上云端', base: 2 },
+  { world: '3-3', name: '深海奇境', base: 7 },
+  { world: '3-4', name: '海之城堡', base: 6 },
+  { world: '4-1', name: '巨人草原', base: 0 },
+  { world: '4-2', name: '巨蚁洞窟', base: 1 },
+  { world: '4-3', name: '云端巨塔', base: 5 },
+  { world: '4-4', name: '巨人城堡', base: 6 },
+  { world: '5-1', name: '云上平原', base: 2 },
+  { world: '5-2', name: '浮空云道', base: 5 },
+  { world: '5-3', name: '天空要塞', base: 2 },
+  { world: '5-4', name: '天空城堡', base: 6 },
+  { world: '6-1', name: '冰封平原', base: 0, theme: 'ice' },
+  { world: '6-2', name: '冰封洞窟', base: 1, theme: 'ice' },
+  { world: '6-3', name: '极光云道', base: 2, theme: 'ice' },
+  { world: '6-4', name: '寒冰城堡', base: 6 },
+  { world: '7-1', name: '迷宫入口', base: 0 },
+  { world: '7-2', name: '熔岩地宫', base: 4 },
+  { world: '7-3', name: '迷宫深处', base: 1 },
+  { world: '7-4', name: '迷宫城堡', base: 6 },
+  { world: '8-1', name: '黑暗边境', base: 4 },
+  { world: '8-2', name: '暗影地牢', base: 1 },
+  { world: '8-3', name: '熔岩回廊', base: 0 },
+  { world: '8-4', name: '库巴最终城', base: 6 },
 ];
+const LEVEL_LIST = CLASSIC_LEVELS.map((m) => ({ world: m.world, name: m.name }));
+/* 世界递进：额外敌人位置（均落在地面安全区） */
+const CLASSIC_EXTRA_POS = {
+  0: [18.5, 50.5, 110.5, 80, 168.5, 30.5],
+  1: [12.5, 40.5, 95.5, 70.5, 170.5, 125.5],
+  2: [10.5, 30.5, 50.5, 90.5, 120.5, 170.5],
+  3: [18.5, 52.5, 74.5, 100.5, 148.5, 182.5],
+  4: [20.5, 50.5, 88.5, 122.5, 165.5, 28.5],
+  5: [8.5, 28.5, 50.5, 74.5, 102.5, 136.5],
+};
 function buildLevel(index = 0) {
-  return LEVEL_DEFS[clamp(index | 0, 0, LEVEL_DEFS.length - 1)]();
+  const i = clamp(index | 0, 0, CLASSIC_LEVELS.length - 1);
+  const meta = CLASSIC_LEVELS[i];
+  const lv = LEVEL_BUILDERS[meta.base]();
+  lv.world = meta.world; lv.name = meta.name;
+  if (meta.theme) lv.theme = meta.theme;
+  const w = parseInt(meta.world.split('-')[0], 10) || 1;
+  if (meta.base === 6) {
+    /* 城堡关：每世界库巴血量递进（5~12），熔岩中追加熔岩泡 Podoboo */
+    if (lv.boss) lv.boss.hp = 4 + w;
+    const pods = [];
+    (lv.lava || []).forEach((seg, k) => {
+      if (k < Math.min(4, 1 + Math.ceil(w / 2))) pods.push({ x: (seg.x0 + seg.x1) / 2 - 0.45, y: 13, t: 'podoboo' });
+    });
+    if (pods.length) lv.enemies = lv.enemies.concat(makeEnemies(pods, []));
+  } else if (meta.base === 7) {
+    /* 海底关：随世界追加红鱼 / 乌贼 */
+    const extra = [
+      { x: 22, y: 5, t: 'cheep' },
+      { x: 66, y: 4, t: 'squid', min: 62, max: 70 },
+      { x: 116, y: 6, t: 'cheep' },
+      { x: 172, y: 4, t: 'cheep' },
+    ].slice(0, Math.max(0, w - 1));
+    if (extra.length) lv.enemies = lv.enemies.concat(makeEnemies(extra, []));
+  } else {
+    /* 普通关：世界越高敌人越多，依次加入跳跃龟 / 刺甲龟 / 投蛋龟 Lakitu / 刺刺龟 Spiny */
+    const pos = CLASSIC_EXTRA_POS[meta.base] || [];
+    const n = Math.min(pos.length, Math.max(0, w - 1));
+    const extras = [];
+    for (let k = 0; k < n; k++) {
+      if (w >= 5 && k === 3) extras.push({ x: pos[k], y: 2.5, t: 'lakitu' });
+      else if (w >= 6 && k === 4) extras.push({ x: pos[k], t: 'spiny' });
+      else if (w >= 3 && k % 2 === 1) extras.push({ x: pos[k], t: 'buzzy' });
+      else if (w >= 2 && k % 3 === 2) extras.push({ x: pos[k], t: 'para' });
+      else extras.push({ x: pos[k], t: k % 2 ? 'koopa' : 'goomba' });
+    }
+    if (extras.length) lv.enemies = lv.enemies.concat(makeEnemies(extras, []));
+  }
+  return lv;
 }
 
 /* ===================== 5. 音效与 BGM（全部实时合成） ===================== */
@@ -1445,23 +1612,121 @@ const sfx = {
   thunder() { tone(1400, 0.06, { slide: 300, vol: 0.1 }); tone(900, 0.09, { slide: 200, vol: 0.09, delay: 0.04 }); noiseBurst(0.06, 0.06); },
   boom() { tone(520, 0.12, { slide: 240, vol: 0.11, type: 'triangle' }); tone(780, 0.08, { slide: 420, vol: 0.07, delay: 0.05 }); },
   bossHit() { tone(220, 0.14, { slide: 80, vol: 0.17 }); noiseBurst(0.09, 0.13); },
+  firework() {
+    noiseBurst(0.22, 0.14);
+    tone(180, 0.2, { slide: 70, vol: 0.12, type: 'triangle' });
+    [660, 880, 1100].forEach((f, i) => tone(f, 0.1, { vol: 0.08, delay: 0.05 + i * 0.04 }));
+  },
 };
 const NOTE = {
-  A2: 110, G2: 98, F2: 87.31, C3: 130.81, D3: 146.83, E3: 164.81, G3: 196, A3: 220,
+  A2: 110, G2: 98, F2: 87.31, D2: 73.42, C2: 65.41,
+  C3: 130.81, D3: 146.83, E3: 164.81, G3: 196, A3: 220, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440,
   B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5,
 };
-const BGM_MEL = [
-  'E5', 0, 'G5', 'C6', 'B5', 'A5', 'G5', 0,
-  'F5', 'A5', 'C6', 'A5', 'G5', 'E5', 'D5', 0,
-  'D5', 'F5', 'A5', 'G5', 'F5', 'D5', 'B4', 0,
-  'C5', 'E5', 'G5', 'F5', 'E5', 'D5', 'C5', 0,
-];
-const BGM_BASS = [
-  'C3', 0, 'C3', 0, 'G3', 0, 'G3', 0,
-  'F2', 0, 'F2', 0, 'C3', 0, 'C3', 0,
-  'D3', 0, 'D3', 0, 'A2', 0, 'A2', 0,
-  'C3', 0, 'G3', 0, 'C3', 0, 'G3', 0,
-];
+/* 每个世界主题一套 32 步循环 BGM（原创旋律，按主题切换音色与调式） */
+const BGM_TRACKS = {
+  overworld: {
+    mel: [
+      'E5', 0, 'G5', 'C6', 'B5', 'A5', 'G5', 0,
+      'F5', 'A5', 'C6', 'A5', 'G5', 'E5', 'D5', 0,
+      'D5', 'F5', 'A5', 'G5', 'F5', 'D5', 'B4', 0,
+      'C5', 'E5', 'G5', 'F5', 'E5', 'D5', 'C5', 0,
+    ],
+    bass: [
+      'C3', 0, 'C3', 0, 'G3', 0, 'G3', 0,
+      'F2', 0, 'F2', 0, 'C3', 0, 'C3', 0,
+      'D3', 0, 'D3', 0, 'A2', 0, 'A2', 0,
+      'C3', 0, 'G3', 0, 'C3', 0, 'G3', 0,
+    ],
+  },
+  cave: {
+    mel: [
+      'A4', 0, 'C5', 0, 'E5', 0, 'D5', 'C5',
+      0, 'B4', 0, 'A4', 0, 'G4', 0, 0,
+      'F4', 0, 'A4', 0, 'C5', 0, 'B4', 'A4',
+      0, 'G4', 0, 'E4', 0, 'D4', 0, 0,
+    ],
+    bass: [
+      'A2', 0, 'A2', 0, 'E3', 0, 'E3', 0,
+      'F2', 0, 'F2', 0, 'C3', 0, 'C3', 0,
+      'G3', 0, 'G3', 0, 'E3', 0, 'E3', 0,
+      'A2', 0, 'A2', 0, 'E3', 0, 'A2', 0,
+    ],
+  },
+  sky: {
+    mel: [
+      'C5', 0, 'E5', 'G5', 0, 'E5', 'C5', 0,
+      'D5', 0, 'F5', 'A5', 0, 'F5', 'D5', 0,
+      'E5', 0, 'G5', 'C6', 0, 'B5', 'G5', 0,
+      'A5', 0, 'F5', 'E5', 0, 'D5', 'C5', 0,
+    ],
+    bass: [
+      'C3', 0, 0, 0, 'G3', 0, 0, 0,
+      'D3', 0, 0, 0, 'A2', 0, 0, 0,
+      'E3', 0, 0, 0, 'C3', 0, 0, 0,
+      'F2', 0, 0, 0, 'G3', 0, 0, 0,
+    ],
+  },
+  desert: {
+    mel: [
+      'D5', 0, 'F5', 'G5', 'A5', 0, 'G5', 'F5',
+      'E5', 0, 'D5', 0, 'C5', 'D5', 'E5', 0,
+      'F5', 0, 'A5', 'C6', 'B5', 0, 'A5', 'G5',
+      'F5', 'E5', 'D5', 0, 'A4', 0, 'D5', 0,
+    ],
+    bass: [
+      'D3', 0, 'D3', 0, 'A2', 0, 'A2', 0,
+      'C3', 0, 'C3', 0, 'G2', 0, 'G2', 0,
+      'D3', 0, 'D3', 0, 'A2', 0, 'A2', 0,
+      'D3', 0, 'A2', 0, 'D2', 0, 0, 0,
+    ],
+  },
+  castle: {
+    mel: [
+      'C5', 0, 'C5', 'D5', 'E5', 0, 'C5', 0,
+      'F5', 0, 'E5', 'D5', 'C5', 0, 'B4', 0,
+      'C5', 0, 'C5', 'D5', 'E5', 0, 'G5', 0,
+      'F5', 'E5', 'D5', 'B4', 'C5', 0, 0, 0,
+    ],
+    bass: [
+      'C3', 'C3', 0, 'C3', 'C3', 'C3', 0, 'C3',
+      'F2', 'F2', 0, 'F2', 'C3', 'C3', 0, 'C3',
+      'C3', 'C3', 0, 'C3', 'E3', 'E3', 0, 'E3',
+      'F2', 'F2', 'G2', 'G2', 'C3', 0, 'C3', 0,
+    ],
+  },
+  water: {
+    mel: [
+      'E5', 0, 'G5', 0, 'A5', 'G5', 'E5', 0,
+      'D5', 0, 'E5', 'G5', 0, 'E5', 'D5', 0,
+      'C5', 0, 'E5', 0, 'G5', 'E5', 'C5', 0,
+      'D5', 'E5', 'F5', 'E5', 'D5', 0, 'C5', 0,
+    ],
+    bass: [
+      'C3', 0, 0, 0, 'G2', 0, 0, 0,
+      'A2', 0, 0, 0, 'E3', 0, 0, 0,
+      'F2', 0, 0, 0, 'C3', 0, 0, 0,
+      'G2', 0, 0, 0, 'C3', 0, 0, 0,
+    ],
+  },
+  ice: {
+    mel: [
+      'E5', 0, 'E5', 0, 'G5', 0, 'C6', 0,
+      'B5', 0, 'A5', 0, 'G5', 0, 0, 0,
+      'F5', 0, 'F5', 0, 'A5', 0, 'C6', 0,
+      'B5', 'A5', 'G5', 0, 'E5', 0, 0, 0,
+    ],
+    bass: [
+      'C3', 0, 'C3', 0, 'C3', 0, 'G3', 0,
+      'F2', 0, 'F2', 0, 'F2', 0, 'C3', 0,
+      'F2', 0, 'F2', 0, 'F2', 0, 'C3', 0,
+      'G2', 0, 'G2', 0, 'C3', 0, 'G3', 0,
+    ],
+  },
+};
+const BGM_MEL = BGM_TRACKS.overworld.mel;
+const BGM_BASS = BGM_TRACKS.overworld.bass;
 let bgmOn = false, bgmStep = 0, bgmNextTime = 0, bgmTimer = null;
 const BGM_STEP = 0.135;
 function startBgm() {
@@ -1474,10 +1739,11 @@ function bgmTick() {
   if (!actx || !bgmOn || muted || !settings.bgm) return;
   try {
     if (bgmNextTime < actx.currentTime) bgmNextTime = actx.currentTime + 0.06;
+    const tr = BGM_TRACKS[currentTheme] || BGM_TRACKS.overworld;
     let guard = 0;
     while (bgmNextTime < actx.currentTime + 0.28 && guard++ < 8) {
       const i = bgmStep % 32;
-      const mel = BGM_MEL[i], bass = BGM_BASS[i];
+      const mel = tr.mel[i], bass = tr.bass[i];
       const d = bgmNextTime - actx.currentTime;
       if (mel) tone(NOTE[mel], BGM_STEP * 0.82, { vol: 0.05, delay: d, type: 'square', bgm: true });
       if (bass) tone(NOTE[bass], BGM_STEP * 0.9, { vol: 0.07, delay: d, type: 'triangle', bgm: true });
@@ -1560,7 +1826,7 @@ function markCleared(world) {
 
 const ACHV_DEFS = [
   { id: 'first_clear', icon: '🏁', name: '初来乍到', desc: '通关任意一关' },
-  { id: 'w1', icon: '🍄', name: '世界 1 制霸', desc: '通关 1-3 云端赛道' },
+  { id: 'w1', icon: '🍄', name: '世界 1 制霸', desc: '通关 1-4 王宫前哨' },
   { id: 'fire', icon: '🔥', name: '火力全开', desc: '获得火焰花' },
   { id: 'fire3', icon: '☄️', name: '烈焰风暴', desc: '把火焰形态升级到 Lv.3' },
   { id: 'atk9', icon: '🌋', name: '登峰造极', desc: '把任一攻击形态升到 Lv.9' },
@@ -1576,10 +1842,12 @@ const ACHV_DEFS = [
   { id: 'no_damage', icon: '🛡️', name: '无伤通关', desc: '一关全程未受伤通关' },
   { id: 'hammer', icon: '🔨', name: '锤子克星', desc: '击败一只锤子龟' },
   { id: 'bowser', icon: '🐲', name: '屠龙勇士', desc: '击败库巴' },
-  { id: 'all_clear', icon: '👑', name: '通关全境', desc: '通关全部 8 关' },
+  { id: 'all_clear', icon: '👑', name: '通关全境', desc: '通关全部 32 关' },
+  { id: 'saved_princess', icon: '👸', name: '拯救公主', desc: '通关 8-4 库巴最终城' },
+  { id: 'fireworks', icon: '🎆', name: '烟花庆典', desc: '倒计时个位数为 1 / 3 / 6 时过关放烟花' },
   { id: 'score20k', icon: '💯', name: '分数达人', desc: '单局得分达到 20000' },
   { id: 'hard', icon: '💀', name: '硬核玩家', desc: '困难难度通关任意一关' },
-  { id: 'deepsea', icon: '🐠', name: '深海探险', desc: '通关 3-1 海底奇境' },
+  { id: 'deepsea', icon: '🐠', name: '深海探险', desc: '通关 3-3 深海奇境' },
   { id: 'warp', icon: '🌱', name: '跳关大师', desc: '通过隐藏藤蔓跳关' },
   { id: 'speedrun', icon: '⏱️', name: '速通选手', desc: '刷新任意关卡的最佳用时' },
 ];
@@ -1635,8 +1903,9 @@ function levelClearRewards() {
   markCleared(w);
   unlockLevel(levelIndex + 1);
   unlockAchv('first_clear');
-  if (w === '1-3') unlockAchv('w1');
-  if (w === '3-1') unlockAchv('deepsea');
+  if (w === '1-4') unlockAchv('w1');
+  if (w === '3-3') unlockAchv('deepsea');
+  if (w === '8-4') unlockAchv('saved_princess');
   if (!runStats.damaged) unlockAchv('no_damage');
   if (settings.difficulty === 'hard') unlockAchv('hard');
   if (score >= 20000) unlockAchv('score20k');
@@ -1649,6 +1918,7 @@ let levelMeta = null, firebars = [], cannons = [], springs = [], winds = [], lav
 let camera = { x: 0 };
 let player = null;
 let flagY = 56, flagPhase = 0, flagTimer = 0, clearTimer = 0, deathTimer = 0, clearShown = false, speedrunValid = true;
+let pendingFireworks = 0, fireworksLeft = 0, fireworkTimer = 0;
 let combo = 0, gameTime = 0, timeBonus = 0, godMode = false, autoLoop = true;
 /* 开发者模式（作弊）：开关状态在 dev，持久化只记 settings.devMode */
 const dev = { on: false, god: false, infTime: false, multiJump: false, infFire: false };
@@ -1687,7 +1957,11 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   const carryAtkCharge = ATK_DEFS[carry] && carryAtkLv < 9 ? clamp(player.atkCharge || 0, 0, (ATK_UP_NEED[carryAtkLv - 1] || 2) - 1) : 0;
   levelMeta = lv;
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms;
-  if (lv.boss) enemies = enemies.concat([makeBowser(lv.boss)]);
+  if (lv.boss) {
+    const boss = makeBowser(lv.boss);
+    if (lv.boss.hp) boss.hp = boss.maxHp = lv.boss.hp;
+    enemies = enemies.concat([boss]);
+  }
   firebars = (lv.firebars || []).map((f) => ({
     cx: f.cx * TILE, cy: f.cy * TILE, n: f.n || 5, speed: f.speed || 0.02,
     phase: f.phase || 0, dir: f.dir || 1, angle: f.phase || 0,
@@ -1701,6 +1975,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   items = []; fireballs = []; particles = []; coinPops = []; popups = []; bumps = new Map();
   fxList = []; shakeT = 0; shakeMag = 0; flashT = 0;
   flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
+  pendingFireworks = 0; fireworksLeft = 0; fireworkTimer = 0;
   speedrunValid = true; runStats.damaged = false;
   vine = null; rtaFrames = 0;
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
@@ -2273,9 +2548,9 @@ function shootFireball() {
 }
 function tryFreeze(e) {
   if (e.state === 'frozen') return false;
-  if (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') {
+  if (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa' || e.type === 'buzzy' || e.type === 'spiny' || e.type === 'lakitu' || e.type === 'hammer') {
     if (e.state !== 'walk' && e.state !== 'fly') return false;
-    e.state = 'frozen'; e.timer = 300; e.vx = 0;
+    e.state = 'frozen'; e.timer = 300; e.vx = 0; e.vy = 0;
     addScore(100, e.x + e.w / 2, e.y - 4);
     sfx.freeze();
     return true;
@@ -2347,6 +2622,7 @@ function fireSplash(f, ex) {
   for (const e of enemies) {
     if (e === ex || e.dead || !e.active) continue;
     if (e.type === 'bowser' || e.type === 'piranha') continue;
+    if (f.kind === 'fire' && e.type === 'buzzy') continue;   /* 刺甲龟防火 */
     if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
     if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) defeatEnemy(e, 1, e.state === 'frozen' ? 200 : 100);
   }
@@ -2624,6 +2900,25 @@ function updateFireball(f) {
       e.state = 'flip'; e.vy = -5; e.vx = (f.dir || 1) * 0.8;
       if (f.kind === 'thunder' && f.chain > 0) thunderChain(f, e, f.chain, f.chainR);
       if (f.splash > 0) fireSplash(f, e);
+      if (!keepAfterHit(f)) { endProj(f); return; }
+      continue;
+    }
+    if (e.type === 'egg') {
+      if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
+      markHit(f, e);
+      e.dead = true;
+      addScore(100, e.x + e.w / 2, e.y - 4);
+      impactFx(f, e);
+      if (!keepAfterHit(f)) { endProj(f); return; }
+      continue;
+    }
+    /* 刺甲龟 Buzzy Beetle：火焰弹打不穿（冰/雷/回旋镖照常有效），且龟壳同样防火 */
+    if (e.type === 'buzzy' && f.kind === 'fire') {
+      if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
+      markHit(f, e);
+      impactFx(f, e);
+      spawnFx('exsmall', e.x + e.w / 2, e.y + e.h / 2, { scale: 1.2 });
+      sfx.bump();
       if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
     }
@@ -3008,6 +3303,54 @@ function updateEnemies() {
       }
       continue;
     }
+    if (e.type === 'podoboo') {
+      /* 熔岩泡：周期从熔岩里跃起再落回，不可被攻击 */
+      e.timer++;
+      const cyc = e.timer % 170;
+      if (cyc < 84) {
+        const tt = cyc / 84;
+        e.y = e.baseY + 14 - Math.sin(tt * Math.PI) * 152;
+      } else {
+        e.y = e.baseY + 14;
+      }
+      continue;
+    }
+    if (e.type === 'lakitu' && e.state === 'fly') {
+      /* 投蛋龟 Lakitu：在玩家上方左右盘旋并向下扔刺蛋（刺蛋落地变 Spiny） */
+      e.timer++;
+      const targetX = player.x + player.w / 2 - e.w / 2 + Math.sin(e.timer * 0.03) * 52;
+      e.x += clamp(targetX - e.x, -1.0, 1.0);
+      e.x = clamp(e.x, camera.x + 10, camera.x + VIEW_W - e.w - 10);
+      e.y = 34 + Math.sin(e.timer * 0.06) * 7;
+      e.throwT = (e.throwT || 0) - 1;
+      const spinyCnt = enemies.filter((x) => x.type === 'spiny' && !x.dead).length;
+      if (e.throwT <= 0 && spinyCnt < 5 && Math.abs((e.x + e.w / 2) - (player.x + player.w / 2)) < 220) {
+        e.throwT = 155 + Math.floor(Math.random() * 55);
+        enemies.push({
+          type: 'egg', x: e.x + e.w / 2 - 5, y: e.y + 16, w: 10, h: 10,
+          vx: clamp((player.x - e.x) * 0.004, -0.8, 0.8), vy: -1.4,
+          state: 'egg', timer: 0, active: true, dead: false, flipDir: 1,
+        });
+      }
+      continue;
+    }
+    if (e.type === 'egg') {
+      e.timer++;
+      e.vy = Math.min(e.vy + 0.3, 6);
+      e.x += e.vx; e.y += e.vy;
+      const txE = Math.floor((e.x + e.w / 2) / TILE), tyE = Math.floor((e.y + e.h) / TILE);
+      if (e.vy > 0 && solidAt(txE, tyE)) {
+        e.dead = true;
+        if (enemies.filter((x) => x.type === 'spiny' && !x.dead).length < 6) {
+          enemies.push({
+            type: 'spiny', x: e.x, y: tyE * TILE - 14, w: 14, h: 14,
+            vx: -0.65 * DIFF[settings.difficulty].spd, vy: 0, state: 'walk', timer: 0, active: true, dead: false, flipDir: 1,
+          });
+        }
+      }
+      if (e.y > VIEW_H + 24 || e.x < camera.x - 80) e.dead = true;
+      continue;
+    }
     if (e.state === 'squish') { e.timer--; if (e.timer <= 0) e.dead = true; continue; }
     if (e.state === 'flip') {
       e.vy += 0.42; e.x += e.vx; e.y += e.vy;
@@ -3018,7 +3361,7 @@ function updateEnemies() {
     if (e.state === 'frozen') {
       e.timer--;
       if (e.timer <= 0) {
-        e.state = (e.type === 'flykoopa') ? 'fly' : 'walk';
+        e.state = (e.type === 'flykoopa' || e.type === 'lakitu') ? 'fly' : 'walk';
         e.vx = (e.flipDir || 1) * (e.type === 'para' || e.type === 'hammer' ? 1.1 : 0.85);
         if (e.type === 'flykoopa') { e.baseY = e.y; e.timer = 0; }
       } else {
@@ -3146,6 +3489,17 @@ function playerEnemyCollisions() {
     if (achv.stomps >= 10) unlockAchv('stomp10');
     if (achv.stomps >= 50) unlockAchv('stomp50');
   };
+  /* 原版踩踏连击：第 8 连开始奖励 1UP（最高连击翻倍至 1UP） */
+  const awardStomp = (e, y) => {
+    if (combo >= 7) {
+      lives += 1;
+      addPopup(e.x + e.w / 2, y, '1UP');
+      sfx.oneUp();
+      unlockAchv('oneup');
+    } else {
+      addScore(STOMP_SCORES[Math.min(combo, STOMP_SCORES.length - 1)], e.x + e.w / 2, y);
+    }
+  };
   for (const e of enemies) {
     if (e.dead || !e.active) continue;
     if (e.type === 'bowser') {
@@ -3176,6 +3530,18 @@ function playerEnemyCollisions() {
       }
       continue;
     }
+    if (e.type === 'podoboo') {
+      if (e.y < e.baseY - 2 && aabb(p.x + 1, p.y + 1, p.w - 2, p.h - 2, e.x + 1, e.y + 1, e.w - 2, e.h - 2)) {
+        if (p.star <= 0) hurtPlayer();
+      }
+      continue;
+    }
+    if (e.type === 'egg') {
+      if (!aabb(p.x + 1, p.y + 1, p.w - 2, p.h - 2, e.x + 1, e.y + 1, e.w - 2, e.h - 2)) continue;
+      if (p.star > 0) { e.dead = true; addScore(100, e.x + e.w / 2, e.y - 4); }
+      else hurtPlayer();
+      continue;
+    }
     if (e.type === 'bullet' && e.state === 'fly') {
       if (!aabb(p.x + 1, p.y + 1, p.w - 2, p.h - 2, e.x + 1, e.y + 2, e.w - 2, e.h - 4)) continue;
       if (p.star > 0) { flipEnemy(e, p.facing); addScore(200, e.x + e.w / 2, e.y); continue; }
@@ -3199,10 +3565,15 @@ function playerEnemyCollisions() {
 
     if (e.state === 'walk' || e.state === 'fly' || e.state === 'swim') {
       if (stomping) {
+        /* 刺刺龟 Spiny 背上有刺：踩上去受伤，不可踩死 */
+        if (e.type === 'spiny') { hurtPlayer(); continue; }
         const bottom = e.y + e.h;
-        if (e.type === 'goomba') {
+        if (e.type === 'lakitu') {
+          e.state = 'flip'; e.vy = -4.8; e.vx = p.facing * 0.6;
+          addScore(500, e.x + e.w / 2, e.y - 4);
+        } else if (e.type === 'goomba') {
           e.state = 'squish'; e.timer = 28; e.vx = 0; e.h = 8; e.y = bottom - 8;
-          addScore(STOMP_SCORES[Math.min(combo, STOMP_SCORES.length - 1)], e.x + e.w / 2, e.y - 4);
+          awardStomp(e, e.y - 4);
         } else if (e.type === 'hammer') {
           e.state = 'flip'; e.vy = -5; e.vx = p.facing * 0.6;
           addScore(1000, e.x + e.w / 2, e.y - 4);
@@ -3212,7 +3583,7 @@ function playerEnemyCollisions() {
           addScore(e.type === 'squid' ? 200 : 100, e.x + e.w / 2, e.y - 4);
         } else {
           e.state = 'shell'; e.vx = 0; e.h = 14; e.y = bottom - 14;
-          addScore(STOMP_SCORES[Math.min(combo, STOMP_SCORES.length - 1)], e.x + e.w / 2, e.y - 4);
+          awardStomp(e, e.y - 4);
         }
         addStomp();
         combo++;
@@ -3254,6 +3625,10 @@ function triggerFlag() {
   p.vx = 0; p.vy = 0; p.facing = 1; p.onGround = false; p.jumping = false;
   stopBgm();
   sfx.flag();
+  /* 原版烟花：过关倒计时个位数为 1 / 3 / 6 时，进门后放对应数量的烟花（每发 +500） */
+  const td = Math.floor(timeLeft) % 10;
+  pendingFireworks = (td === 1 || td === 3 || td === 6) ? td : 0;
+  fireworksLeft = 0; fireworkTimer = 0;
 }
 function stepAfterFlag() {
   const p = player;
@@ -3283,10 +3658,29 @@ function stepAfterFlag() {
       score += timeBonus;
       stopBgm();
       sfx.clear();
+      fireworksLeft = pendingFireworks; fireworkTimer = 0;
+      if (fireworksLeft > 0) unlockAchv('fireworks');
     }
   } else if (mode === 'clear') {
     clearTimer++;
-    if (clearTimer === 80 && !clearShown) {
+    if (fireworksLeft > 0) {
+      fireworkTimer++;
+      if (fireworkTimer >= 22) {
+        fireworkTimer = 0; fireworksLeft--;
+        const fxX = camera.x + 90 + Math.random() * (VIEW_W - 180);
+        const fy = 46 + Math.random() * 74;
+        spawnFx(Math.random() < 0.5 ? 'exbig' : 'explasma', fxX, fy, { scale: 2.1, layer: 1, fps: 22, life: 22 });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          particles.push({ x: fxX, y: fy, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, t: 0, life: 26, c: i % 3 === 0 ? '#fcfcfc' : i % 3 === 1 ? '#fcd800' : '#f86018' });
+        }
+        addFlash('#fff2b0', 0.18, 6); addShake(2.5, 8);
+        sfx.firework();
+        addScore(500, fxX, fy);
+      }
+    }
+    const clearWait = 80 + pendingFireworks * 24;
+    if (clearTimer === clearWait && !clearShown) {
       clearShown = true;
       levelClearRewards();
       saveBest();
@@ -3294,7 +3688,7 @@ function stepAfterFlag() {
       const w = LEVEL_LIST[levelIndex].world;
       const ms = Math.round(rtaFrames * (1000 / 60));
       const rec = speedrunValid ? recordSpeedrun(w, ms) : { best: speedrun[w] ? speedrun[w].ms : undefined, isNew: false };
-      setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: ms, rtaBest: rec.best, rtaNew: rec.isNew });
+      setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: ms, rtaBest: rec.best, rtaNew: rec.isNew, fireworks: pendingFireworks });
     }
   }
 }
@@ -3423,6 +3817,33 @@ const BUSHES = [
   { x: 100, s: 2 }, { x: 118, s: 1 }, { x: 137, s: 2 }, { x: 155, s: 1 }, { x: 168, s: 2 }, { x: 188, s: 1 },
 ];
 function drawBackground(g, camX) {
+  if (currentTheme === 'ice') {
+    /* 冰雪关：冰蓝天空 + 雪原远山 + 极光 + 飘雪 */
+    const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
+    grad.addColorStop(0, '#6ec4ff'); grad.addColorStop(0.55, '#b8e6ff'); grad.addColorStop(1, '#e8f8ff');
+    g.fillStyle = grad; g.fillRect(0, 0, VIEW_W, VIEW_H);
+    const aurora = 0.5 + 0.5 * Math.sin(gameTime * 0.02);
+    g.fillStyle = 'rgba(120,255,220,' + (0.10 + aurora * 0.06).toFixed(3) + ')';
+    g.beginPath(); g.moveTo(60, 0); g.quadraticCurveTo(200, 92 + aurora * 20, 400, 26); g.lineTo(400, 66);
+    g.quadraticCurveTo(200, 132 + aurora * 22, 60, 40); g.closePath(); g.fill();
+    const shift = Math.floor(camX * 0.3);
+    for (let i = -1; i < 5; i++) {
+      const hx = ((i * 150 - shift) % 750 + 750) % 750 - 150;
+      g.fillStyle = '#c8e4ff';
+      g.beginPath(); g.moveTo(hx + 70, GROUND_Y - 104); g.lineTo(hx + 180, GROUND_Y); g.lineTo(hx - 40, GROUND_Y); g.closePath(); g.fill();
+      g.fillStyle = '#eefaff';
+      g.beginPath(); g.moveTo(hx + 70, GROUND_Y - 104); g.lineTo(hx + 108, GROUND_Y - 38); g.lineTo(hx + 92, GROUND_Y - 48);
+      g.lineTo(hx + 78, GROUND_Y - 28); g.lineTo(hx + 64, GROUND_Y - 52); g.lineTo(hx + 42, GROUND_Y - 34); g.closePath(); g.fill();
+    }
+    g.fillStyle = '#ffffff'; g.fillRect(0, GROUND_Y - 4, VIEW_W, 4);
+    for (let i = 0; i < 34; i++) {
+      const sx = (((i * 67 - Math.floor(camX * 0.7)) % 560) + 560) % 560 - 30 + Math.sin(gameTime * 0.04 + i) * 6;
+      const sy = ((i * 43 + gameTime * (0.5 + (i % 4) * 0.14)) % (GROUND_Y + 20));
+      g.fillStyle = i % 3 ? 'rgba(255,255,255,0.9)' : 'rgba(210,244,255,0.9)';
+      g.fillRect(sx, sy, 2 + (i % 2), 2 + (i % 2));
+    }
+    return;
+  }
   if (currentTheme === 'water') {
     /* 海底：深蓝水色 + 水面波光 + 斜射光柱 + 礁石剪影 + 水草 + 上升气泡 */
     const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
@@ -3565,6 +3986,7 @@ function themeTiles() {
   if (currentTheme === 'desert') return TILE_DESERT;
   if (currentTheme === 'castle') return TILE_CASTLE;
   if (currentTheme === 'water') return TILE_WATER;
+  if (currentTheme === 'ice') return TILE_ICE;
   return null;
 }
 function drawTiles(g, camX) {
@@ -3809,10 +4231,31 @@ function drawEnemy(g, e, camX) {
     }
     return;
   }
+  if (e.type === 'podoboo') {
+    if (e.y >= e.baseY + 8) return;  /* 藏在熔岩里 */
+    const sx = Math.round(e.x - 2 - camX), sy = Math.round(e.y - 2);
+    g.drawImage(SPR.podoboo[Math.floor(gameTime / 5) % 2], sx, sy);
+    return;
+  }
+  if (e.type === 'egg') {
+    g.drawImage(SPR.egg, Math.round(e.x - 1 - camX), Math.round(e.y - 1));
+    return;
+  }
+  if (e.type === 'lakitu' && e.state === 'fly') {
+    const sx = Math.round(e.x + e.w / 2 - 16 - camX), sy = Math.round(e.y - 9);
+    g.drawImage(SPR.lakitu, sx, sy);
+    return;
+  }
+  if (e.type === 'lakitu' && e.state === 'flip') {
+    const sx = Math.round(e.x + e.w / 2 - camX), sy = Math.round(e.y + e.h);
+    g.save(); g.translate(sx, sy); g.scale(1, -1); g.drawImage(SPR.lakitu, -16, -20); g.restore();
+    return;
+  }
   if (e.state === 'frozen') {
     const sx = Math.round(e.x - 1 - camX);
     const fr = Math.floor(gameTime / 12) % 2;
-    if (e.type === 'goomba') g.drawImage(SPR.frozenGoomba[fr], sx, Math.round(e.y - 2));
+    if (e.type === 'buzzy') g.drawImage(SPR.frozenKoopa[fr], sx, Math.round(e.y - 2));
+    else if (e.type === 'goomba' || e.type === 'spiny' || e.type === 'lakitu' || e.type === 'hammer') g.drawImage(SPR.frozenGoomba[fr], sx, Math.round(e.y - 2));
     else g.drawImage(SPR.frozenKoopa[fr], sx, Math.round(e.y - 2));
     return;
   }
@@ -3843,7 +4286,9 @@ function drawEnemy(g, e, camX) {
     g.translate(sx, Math.round(e.y) + 16);
     g.scale(1, -1);
     if (e.type === 'goomba') g.drawImage(SPR.goomba[0], 0, 0);
+    else if (e.type === 'spiny') g.drawImage(SPR.spiny[0], 0, 0);
     else if (e.type === 'flykoopa') g.drawImage(SPR.koopa[0], 0, -8);
+    else if (e.type === 'buzzy') g.drawImage(SPR.buzzyShell, 0, -8);
     else g.drawImage(SPR.shell, 0, -8);
     g.restore();
     return;
@@ -3855,6 +4300,8 @@ function drawEnemy(g, e, camX) {
   const frame = Math.floor(gameTime / 8) % 2;
   if (e.type === 'goomba') {
     g.drawImage(SPR.goomba[frame], sx, Math.round(e.y - 2));
+  } else if (e.type === 'spiny') {
+    g.drawImage(SPR.spiny[frame], sx, Math.round(e.y - 2));
   } else if (e.type === 'flykoopa' && e.state === 'fly') {
     const wy = Math.floor(gameTime / 6) % 2 ? 2 : -2;
     g.fillStyle = '#fcfcfc';
@@ -3862,13 +4309,15 @@ function drawEnemy(g, e, camX) {
     g.fillRect(sx - 1, Math.round(e.y) + 6 - wy, 5, 2);
     g.drawImage(SPR.koopa[frame], sx, Math.round(e.y - 2));
   } else if (e.state === 'walk') {
-    g.drawImage(SPR.koopa[frame], sx, Math.round(e.y - 2));
-  } else if (e.state === 'shell') {
+    if (e.type === 'buzzy') g.drawImage(SPR.buzzy[frame], sx, Math.round(e.y - 2));
+    else g.drawImage(SPR.koopa[frame], sx, Math.round(e.y - 2));
+  } else if (e.state === 'shell' || e.state === 'shellSlide') {
     const sy = Math.round(e.y + e.h - 24);
+    const shellImg = e.type === 'buzzy' ? SPR.buzzyShell : SPR.shell;
     if (e.state === 'shellSlide' && Math.floor(gameTime / 4) % 2) {
-      g.save(); g.translate(sx + 16, sy); g.scale(-1, 1); g.drawImage(SPR.shell, 0, 0); g.restore();
+      g.save(); g.translate(sx + 16, sy); g.scale(-1, 1); g.drawImage(shellImg, 0, 0); g.restore();
     } else {
-      g.drawImage(SPR.shell, sx, sy);
+      g.drawImage(shellImg, sx, sy);
     }
   }
 }
@@ -4213,7 +4662,7 @@ function render() {
   }
   g.fillStyle = currentTheme === 'cave' ? '#081420' : currentTheme === 'sky' ? '#3b6cf0'
     : currentTheme === 'desert' ? '#f0a040' : currentTheme === 'castle' ? '#0c0814'
-    : currentTheme === 'water' ? '#0b3f86' : '#5c94fc';
+    : currentTheme === 'water' ? '#0b3f86' : currentTheme === 'ice' ? '#b8e6ff' : '#5c94fc';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
   drawBackground(g, camX);
   drawLava(g, camX);
@@ -4297,24 +4746,24 @@ function setOverlay(kind, data = {}) {
   if (kind === 'title') {
     const lvBtns = LEVEL_LIST.map((lv, i) => {
       const un = isUnlocked(i), done = progress.cleared.includes(lv.world);
-      return '<button class="level-btn' + (un ? '' : ' locked') + (done ? ' done' : '') + '" data-action="' + (un ? 'start' : 'locked') + '" data-level="' + i + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span></button>';
+      return '<button class="level-btn' + (un ? '' : ' locked') + (done ? ' done' : '') + '" data-action="' + (un ? 'start' : 'locked') + '" data-level="' + i + '" title="' + lv.world + ' ' + lv.name + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span></button>';
     }).join('');
     const contIdx = clamp(progress.unlocked, 0, LEVEL_LIST.length - 1);
     const contLv = LEVEL_LIST[contIdx];
-    html = '<div class="panel">' +
-      '<div class="kicker">3 WORLDS · 8 COURSES · 8-BIT PLATFORMER</div>' +
+    html = '<div class="panel title-panel">' +
+      '<div class="kicker">8 WORLDS · 32 COURSES · CLASSIC 8-BIT PLATFORMER</div>' +
       '<h1 class="logo-cn">超级马里奥</h1>' +
       '<div class="logo-sub">SUPER MARIO · 网页原版</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="start" data-level="0" type="button">开始游戏</button>' +
       (contIdx > 0 ? '<button class="btn ghost" data-action="start" data-level="' + contIdx + '" type="button">继续 · ' + contLv.world + '</button>' : '') +
       '</div>' +
-      '<div class="level-select">' + lvBtns + '</div>' +
+      '<div class="level-select classic-grid">' + lvBtns + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn ghost small" data-action="open-settings" type="button">⚙ 设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">🏆 成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
       '</div>' +
-      '<div class="tip">Enter / 空格 开始 · 1–8 选关 · 每关自动记录速通用时 · 设置可调音量 / 难度 / CRT</div>' +
+      '<div class="tip">Enter / 空格 开始 · 1–8 快速选关 · 8 世界 32 关 · 每关自动记录速通用时 · 设置可调音量 / 难度 / CRT</div>' +
       leaderboardHtml(3) +
       '</div>';
   } else if (kind === 'pause') {
@@ -4367,6 +4816,10 @@ function setOverlay(kind, data = {}) {
   } else if (kind === 'clear') {
     const finalLevel = levelIndex >= LEVEL_LIST.length - 1;
     const nextLv = finalLevel ? null : LEVEL_LIST[levelIndex + 1];
+    const isCastleStage = cur.world.endsWith('-4');
+    const storyHtml = finalLevel
+      ? '<div class="story-box">👑 碧奇公主：「谢谢你，马里奥！你拯救了蘑菇王国，8 世界 32 关的冒险圆满结束！」</div>'
+      : (isCastleStage ? '<div class="story-box">🍄 奇诺比奥：「谢谢你，马里奥！但公主在另一座城堡！」</div>' : '');
     html = '<div class="panel">' +
       '<div class="kicker">' + cur.world + ' COURSE CLEAR</div>' +
       '<h2 class="panel-title gold">' + (finalLevel ? '全部通关！' : cur.world + ' 完成！') + '</h2>' +
@@ -4374,10 +4827,12 @@ function setOverlay(kind, data = {}) {
       '<div><span>得分</span><b>' + pad(data.score, 6) + '</b></div>' +
       '<div><span>金币</span><b>x ' + pad(data.coins, 2) + '</b></div>' +
       '<div><span>剩余时间奖励</span><b>+ ' + (data.bonus || 0) + '</b></div>' +
+      (data.fireworks > 0 ? '<div><span>烟花</span><b>🎆 x ' + data.fireworks + ' (+ ' + (data.fireworks * 500) + ')</b></div>' : '') +
       '<div><span>通关用时</span><b>' + fmtRta(data.rtaMs) + '</b></div>' +
       '<div><span>最佳用时</span><b class="rta-best">' + fmtRta(data.rtaBest) + (data.rtaNew ? ' ★ 新纪录' : '') + '</b></div>' +
       '<div class="total"><span>总分</span><b>' + pad(data.total, 6) + '</b></div>' +
       '</div>' +
+      storyHtml +
       '<div class="btn-row">' +
       (finalLevel ? '' : '<button class="btn" data-action="next" type="button">下一关 →</button>') +
       '<button class="btn' + (finalLevel ? '' : ' ghost') + '" data-action="replay" data-level="0" type="button">' + (finalLevel ? '从 1-1 再战' : '从 1-1 重玩') + '</button>' +
@@ -4386,7 +4841,9 @@ function setOverlay(kind, data = {}) {
       (finalLevel ? leaderboardHtml(3) : '') +
       '</div>';
   } else if (kind === 'warp') {
-    const dests = [3, 4, 5, 7].filter((i) => i < LEVEL_LIST.length);
+    /* 原版 Warp Zone：从当前世界起可跳到后续最多 3 个世界的起点（1-1 藤蔓 → 2/3/4 世界） */
+    const curW = parseInt(cur.world, 10) || 1;
+    const dests = [1, 2, 3].map((k) => curW + k).filter((w) => w <= 8).map((w) => (w - 1) * 4);
     const btns = dests.map((i) => {
       const lv = LEVEL_LIST[i];
       return '<button class="level-btn" data-action="warp-choose" data-level="' + i + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span></button>';
@@ -4394,7 +4851,7 @@ function setOverlay(kind, data = {}) {
     html = '<div class="panel warp-panel">' +
       '<div class="kicker">WARP ZONE · HIDDEN VINE</div>' +
       '<h2 class="panel-title gold">跳关藤蔓</h2>' +
-      '<div class="tip">选择要前往的关卡（将直接解锁并记录「跳关大师」成就）</div>' +
+      '<div class="tip">' + (dests.length ? '选择要前往的世界起点（将直接解锁并记录「跳关大师」成就）' : '已抵达最终世界，无需再跳关') + '</div>' +
       '<div class="level-select">' + btns + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn ghost small" data-action="warp-cancel" type="button">留在 ' + cur.world + ' 继续</button>' +
@@ -4869,6 +5326,7 @@ window.__MARIO__ = {
         cam: +camera.x.toFixed(1), enemies: enemies.filter((e) => e.active && !e.dead).length,
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
         vine: !!vine, rtaMs: Math.round(rtaFrames * 1000 / 60),
+        combo, pendingFireworks, fireworksLeft, levelCount: LEVEL_LIST.length,
       };
     },
     tile(tx, ty) { return (ty >= 0 && ty < LEVEL_H && tx >= 0 && tx < LEVEL_W) ? grid[ty][tx] : ''; },
