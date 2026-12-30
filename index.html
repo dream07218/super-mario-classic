@@ -131,6 +131,13 @@
     border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; flex: none;
   }
   #setBtn:hover { background: #232c5e; }
+  #rtaLabel {
+    font: inherit; letter-spacing: 1px; color: #fcd800; background: #141d44; border: 1px solid #37427e;
+    border-radius: 6px; padding: 4px 10px; white-space: nowrap; flex: none; min-width: 112px; text-align: center;
+  }
+  .rta-best { color: #7dff9a; font-weight: 800; }
+  .rta-new { color: #fcd800; font-weight: 800; }
+  .warp-panel .level-btn { min-width: 104px; }
   .set-panel {
     width: min(420px, 92vw); background: rgba(10,14,38,.84); border: 1px solid #3c4a92; border-radius: 10px;
     padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; text-align: left;
@@ -171,6 +178,7 @@
 <div id="app">
   <div id="topbar">
     <div class="brand"><span class="dot"></span>SUPER MARIO · WEB CLASSIC</div>
+    <span id="rtaLabel" aria-label="速通计时">⏱ --:--.--</span>
     <button id="setBtn" type="button" aria-label="打开设置">⚙ 设置</button>
     <button id="muteBtn" type="button" aria-label="切换声音">🔊 声音</button>
   </div>
@@ -183,7 +191,7 @@
     <span><kbd>空格</kbd> / <kbd>↑</kbd> 跳跃</span>
     <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 火球 / 冰球</span>
     <span><kbd>P</kbd> 暂停</span>
-    <span><kbd>1</kbd>–<kbd>7</kbd> 选关</span>
+    <span><kbd>1</kbd>–<kbd>8</kbd> 选关</span>
     <span><kbd>M</kbd> 静音</span>
     <span class="note">同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
   </div>
@@ -224,7 +232,7 @@ const DOOR_X = CASTLE_X + 40;               // 城堡门中心 x
 const GRAVITY = 0.55, MAX_FALL = 9;
 const WALK_MAX = 2.1, RUN_MAX = 3.6;
 const JUMP_V = -9.4;
-const SOLID = new Set(['#', 'B', '?', 'M', '*', 'L', 'S', 'H', 'p', 'I']);
+const SOLID = new Set(['#', 'B', '?', 'M', '*', 'L', 'S', 'H', 'p', 'I', 'V']);
 const STOMP_SCORES = [100, 200, 400, 800, 1600, 3200, 6400, 8000];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -489,6 +497,37 @@ Object.assign(SPR, {
   frozenKoopa: [_paint(SPRD.koopa1.slice(2), PAL_FROZEN, 16, 24), _paint(SPRD.koopa2.slice(2), PAL_FROZEN, 16, 24)],
   bullet: _spr('bullet'), bowser: _spr('bowser'), bfire: [_spr('bfire0'), _spr('bfire1')],
   hammer: _spr('hammer'), spring: _spr('spring'),
+  /* 海底关新敌人：乌贼（鱿鱼）与红鱼（8-bit 点阵风格） */
+  squid: [
+    _paint([
+      '................', '......kkkk......', '....kkwwwwkk....', '...kwwwwwwwwk...',
+      '..kwwwwwwwwwwk..', '..kwwkkwwkkwwk..', '..kwwkkwwkkwwk..', '..kwwwwwwwwwwk..',
+      '...kwwwwwwwwk...', '....kkwwwwkk....', '.....kwwwwk.....', '....kkwwwwkk....',
+      '..kkwwwwwwwwkk..', '.kwwkwwwwwwkwwk.', '.kwk.kwwwwk.kwk.', '.kw..kwwwwk..wk.',
+      '..k..kwwwwk..k..', '.....kwwwwk.....', '....kwwkkwwk....', '...kwk.kwwk.kwk.',
+      '...kw...ww...wk.', '........ww......', '................', '................',
+    ], { k: '#101820', w: '#fcfcfc' }, 16, 24),
+    _paint([
+      '................', '......kkkk......', '....kkwwwwkk....', '...kwwwwwwwwk...',
+      '..kwwwwwwwwwwk..', '..kwwkkwwkkwwk..', '..kwwkkwwkkwwk..', '..kwwwwwwwwwwk..',
+      '...kwwwwwwwwk...', '....kkwwwwkk....', '.....kwwwwk.....', '....kkwwwwkk....',
+      '..kkwwwwwwwwkk..', '.kwwkwwwwwwkwwk.', '.kwk.kwwwwk.kwk.', '.kw..kwwwwk..wk.',
+      '..k..kwwwwk..k..', '.....kwwwwk.....', '....kwwkkwwk....', '.kwk.kwwwwk.kwk.',
+      '.kw...kwwk...wk.', '.......ww.......', '......ww........', '................',
+    ], { k: '#101820', w: '#fcfcfc' }, 16, 24),
+  ],
+  cheep: [
+    _paint([
+      '................', '.....rrrr.......', '...rrrrrrrr..r..', '..rrrrrrrrrrrrr.',
+      '.rrwkrrrrrrrrrr.', 'rrrwkkrrrrrrrrr.', '.rrrwwrrrrrrrrr.', '..rrrrwwwwrrrrr.',
+      '...rrrrwwwrr..r.', '.....rrrrr...rr.', '................', '................',
+    ], { k: '#000000', w: '#fcfcfc', r: '#d82800' }, 16, 12),
+    _paint([
+      '................', '.....rrrr......r', '...rrrrrrrr...r.', '..rrrrrrrrrrrr..',
+      '.rrwkrrrrrrrrrr.', 'rrrwkkrrrrrrrrr.', '.rrrwwrrrrrrrrr.', '..rrrrwwwwrrrrr.',
+      '...rrrrwwwrrrrr.', '.....rrrrr..rr..', '................', '................',
+    ], { k: '#000000', w: '#fcfcfc', r: '#d82800' }, 16, 12),
+  ],
 });
 
 /* 原版瓦片（16×16） */
@@ -528,6 +567,13 @@ const TILE_CASTLE = {
   ground: _paint(TILD.ground.slice(2), PAL_CASTLE, 16, 16),
   bricks: _paint(TILD.bricks.slice(2), PAL_CASTLE, 16, 16),
   hard: _paint(TILD.hard.slice(2), PAL_CASTLE, 16, 16),
+};
+/* 海底关配色（珊瑚青绿） */
+const PAL_WATER = Object.assign({}, PAL, { o: '#0c8c84', p: '#a4f0e0', d: '#074a54' });
+const TILE_WATER = {
+  ground: _paint(TILD.ground.slice(2), PAL_WATER, 16, 16),
+  bricks: _paint(TILD.bricks.slice(2), PAL_WATER, 16, 16),
+  hard: _paint(TILD.hard.slice(2), PAL_WATER, 16, 16),
 };
 /* 炮台（原版 tiles cannon） / 冰冻花块（问号块冰蓝配色） */
 TILE_IMG.cannon = _til('cannon');
@@ -625,6 +671,18 @@ function makeEnemies(spawns, plants) {
       };
     }
     const koopa = s.t === 'koopa' || s.t === 'para' || s.t === 'hammer';
+    if (s.t === 'squid' || s.t === 'cheep') {
+      const aquatic = s.t === 'squid';
+      const w = 14, h = aquatic ? 22 : 10;
+      const by = (s.y !== undefined ? s.y : 6) * TILE;
+      return {
+        type: s.t, x: s.x * TILE, y: by, baseY: by, w, h,
+        vx: (aquatic ? 0 : (s.vx || -0.95)) * spd, vy: 0,
+        state: 'swim', timer: Math.abs(Math.round(s.x * 11)) % 120,
+        minX: (s.min !== undefined ? s.min : s.x - 3) * TILE, maxX: (s.max !== undefined ? s.max : s.x + 3) * TILE,
+        active: false, dead: false, flipDir: 1,
+      };
+    }
     const h = koopa ? 22 : 14;
     const e = {
       type: s.t, x: s.x * TILE, y: GROUND_Y - h, w: 14, h,
@@ -664,6 +722,7 @@ function buildLevel1() {
 
   /* 水管区 */
   pipe(28, 2); pipe(38, 3); pipe(46, 4); pipe(57, 4);
+  set(58, 5, 'V');   /* 隐藏藤蔓砖：从 4 格高水管顶端起跳顶出，可通往跳关区 */
 
   /* 第二段：问号砖 + 通往高处的砖桥（跨过第二个深坑） */
   set(77, 9, 'B'); set(78, 9, 'M'); set(79, 9, 'B');
@@ -1073,7 +1132,82 @@ function buildLevel7() {
   };
 }
 
-const LEVEL_DEFS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7];
+/* 3-1 海底奇境：水下物理（浮力 / 连按上浮），珊瑚礁柱 + 乌贼 + 红鱼 */
+function buildLevel8() {
+  const t = levelTools();
+  const { set, ground, pipe, stairs, row } = t;
+  ground(0, 40); ground(44, 86); ground(90, 130); ground(134, 176); ground(180, 212);
+
+  /* 第一段：教学区 */
+  set(10, 8, '?');
+  set(14, 8, 'B'); set(15, 8, 'M'); set(16, 8, 'B');
+  stairs(22, 1, 4);
+  row(6, 23, 25, 'c'); row(5, 27, 29, 'c');
+  pipe(34, 3);
+
+  /* 第二段：海沟与珊瑚桥 */
+  row(9, 41, 43, 'c');
+  set(48, 6, 'B'); set(49, 6, '?'); set(50, 6, 'B'); set(51, 6, '?'); set(52, 6, 'B');
+  set(50, 2, 'I');
+  row(3, 54, 58, 'B'); row(2, 55, 57, 'c');
+  for (let y = 4; y <= 12; y++) set(62, y, 'H');
+  for (let y = 8; y <= 12; y++) set(66, y, 'H');
+  pipe(72, 4);
+  set(76, 7, '?');
+  row(10, 78, 82, 'c');
+  row(6, 87, 89, 'c');
+
+  /* 第三段：存档点 90，珊瑚迷宫 */
+  row(6, 94, 98, 'B'); set(96, 3, '?');
+  set(96, 10, 'M');
+  for (let y = 0; y <= 8; y++) set(104, y, 'H');
+  for (let y = 5; y <= 12; y++) set(108, y, 'H');
+  row(10, 105, 107, 'c');
+  row(4, 114, 118, 'H'); row(3, 115, 117, 'c');
+  pipe(122, 3);
+  set(126, 9, '?');
+  row(8, 126, 129, 'c');
+
+  /* 第四段：深海回廊 */
+  row(9, 138, 141, 'B'); set(139, 9, '?'); set(140, 9, 'L');
+  for (let y = 4; y <= 12; y++) set(148, y, 'H');
+  for (let y = 0; y <= 7; y++) set(152, y, 'H');
+  for (let y = 6; y <= 10; y++) set(156, y, 'c');
+  pipe(160, 2); pipe(164, 3);
+  set(168, 8, '?'); set(169, 8, 'B'); set(170, 8, 'I');
+
+  /* 第五段：终点前 */
+  stairs(184, 1, 4);
+  row(6, 190, 193, 'c');
+  set(192, 8, '?');
+
+  const spawns = [
+    { x: 18, t: 'squid', y: 5, min: 15, max: 21 },
+    { x: 26, t: 'cheep', y: 6 },
+    { x: 36, t: 'squid', y: 4, min: 33, max: 39 },
+    { x: 50, t: 'squid', y: 3, min: 47, max: 53 },
+    { x: 60, t: 'squid', y: 5, min: 57, max: 62 },
+    { x: 68, t: 'cheep', y: 5 },
+    { x: 74, t: 'cheep', y: 8 },
+    { x: 100, t: 'squid', y: 4, min: 98, max: 103 },
+    { x: 106, t: 'cheep', y: 8 },
+    { x: 112, t: 'squid', y: 6, min: 109, max: 114 },
+    { x: 120, t: 'cheep', y: 5 },
+    { x: 124, t: 'cheep', y: 3 },
+    { x: 144, t: 'squid', y: 5, min: 142, max: 147 },
+    { x: 150, t: 'cheep', y: 7 },
+    { x: 158, t: 'squid', y: 3, min: 155, max: 160 },
+    { x: 166, t: 'cheep', y: 6 },
+    { x: 170, t: 'cheep', y: 3 },
+    { x: 188, t: 'cheep', y: 5 },
+  ];
+  return {
+    grid: t.grid, enemies: makeEnemies(spawns, t.plants), platforms: [],
+    theme: 'water', world: '3-1', name: '海底奇境', time: 400,
+  };
+}
+
+const LEVEL_DEFS = [buildLevel1, buildLevel2, buildLevel3, buildLevel4, buildLevel5, buildLevel6, buildLevel7, buildLevel8];
 const LEVEL_LIST = [
   { world: '1-1', name: '蘑菇平原' },
   { world: '1-2', name: '地下砖窟' },
@@ -1082,6 +1216,7 @@ const LEVEL_LIST = [
   { world: '2-2', name: '熔岩洞窟' },
   { world: '2-3', name: '浮空云道' },
   { world: '2-4', name: '库巴城堡' },
+  { world: '3-1', name: '海底奇境' },
 ];
 function buildLevel(index = 0) {
   return LEVEL_DEFS[clamp(index | 0, 0, LEVEL_DEFS.length - 1)]();
@@ -1281,9 +1416,12 @@ const ACHV_DEFS = [
   { id: 'no_damage', icon: '🛡️', name: '无伤通关', desc: '一关全程未受伤通关' },
   { id: 'hammer', icon: '🔨', name: '锤子克星', desc: '击败一只锤子龟' },
   { id: 'bowser', icon: '🐲', name: '屠龙勇士', desc: '击败库巴' },
-  { id: 'all_clear', icon: '👑', name: '通关全境', desc: '通关全部 7 关' },
+  { id: 'all_clear', icon: '👑', name: '通关全境', desc: '通关全部 8 关' },
   { id: 'score20k', icon: '💯', name: '分数达人', desc: '单局得分达到 20000' },
   { id: 'hard', icon: '💀', name: '硬核玩家', desc: '困难难度通关任意一关' },
+  { id: 'deepsea', icon: '🐠', name: '深海探险', desc: '通关 3-1 海底奇境' },
+  { id: 'warp', icon: '🌱', name: '跳关大师', desc: '通过隐藏藤蔓跳关' },
+  { id: 'speedrun', icon: '⏱️', name: '速通选手', desc: '刷新任意关卡的最佳用时' },
 ];
 let achv = { unlocked: [], stomps: 0 };
 try {
@@ -1303,6 +1441,33 @@ function unlockAchv(id) {
   showToast(def.icon + ' 成就达成：' + def.name);
   if (actx && !muted && settings.sfx) { tone(880, 0.09, { vol: 0.1 }); tone(1318.5, 0.16, { vol: 0.1, delay: 0.09 }); }
 }
+/* 速通计时：每关最佳用时（本地存档） */
+let speedrun = {};
+try {
+  const raw = JSON.parse(localStorage.getItem('super-mario-classic-speedrun') || '{}');
+  if (raw && typeof raw === 'object') {
+    for (const k of Object.keys(raw)) {
+      if (raw[k] && typeof raw[k].ms === 'number' && raw[k].ms > 0) speedrun[k] = { ms: raw[k].ms, date: String(raw[k].date || '') };
+    }
+  }
+} catch (err) { speedrun = {}; }
+function saveSpeedrun() { try { localStorage.setItem('super-mario-classic-speedrun', JSON.stringify(speedrun)); } catch (err) {} }
+function fmtRta(ms) {
+  if (!(ms >= 0)) return '--:--.--';
+  const total = Math.floor(ms);
+  const m = Math.floor(total / 60000), s = Math.floor((total % 60000) / 1000), cs = Math.floor((total % 1000) / 10);
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+}
+function recordSpeedrun(world, ms) {
+  const prev = speedrun[world];
+  if (prev && ms >= prev.ms) return { best: prev.ms, isNew: false };
+  let date = '';
+  try { date = new Date().toLocaleDateString('zh-CN'); } catch (err) {}
+  speedrun[world] = { ms, date };
+  saveSpeedrun();
+  unlockAchv('speedrun');
+  return { best: ms, isNew: true };
+}
 let runStats = { damaged: false, coinsTotal: 0 };
 function levelClearRewards() {
   const w = LEVEL_LIST[levelIndex].world;
@@ -1310,6 +1475,7 @@ function levelClearRewards() {
   unlockLevel(levelIndex + 1);
   unlockAchv('first_clear');
   if (w === '1-3') unlockAchv('w1');
+  if (w === '3-1') unlockAchv('deepsea');
   if (!runStats.damaged) unlockAchv('no_damage');
   if (settings.difficulty === 'hard') unlockAchv('hard');
   if (score >= 20000) unlockAchv('score20k');
@@ -1322,6 +1488,7 @@ let camera = { x: 0 };
 let player = null;
 let flagY = 56, flagPhase = 0, flagTimer = 0, clearTimer = 0, deathTimer = 0, clearShown = false;
 let combo = 0, gameTime = 0, timeBonus = 0, godMode = false, autoLoop = true;
+let vine = null, rtaFrames = 0;   /* 隐藏藤蔓 / 本次尝试速通帧数 */
 
 const input = { left: false, right: false, jump: false, run: false, jumpEdge: false, runEdge: false, jumpBuffer: 0 };
 function resetInput() {
@@ -1365,6 +1532,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   currentTheme = lv.theme;
   items = []; fireballs = []; particles = []; coinPops = []; popups = []; bumps = new Map();
   flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
+  vine = null; rtaFrames = 0;
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
   if (carry !== 'small') { player.power = carry; player.h = 28; player.y = GROUND_Y - 28; }
@@ -1459,6 +1627,10 @@ function bumpBlock(tx, ty) {
     grid[ty][tx] = 'S';
     bumps.set(tx + ',' + ty, 0);
     spawnPowerup(tx, ty, ch === '*' ? 'star' : 'oneup');
+  } else if (ch === 'V') {
+    grid[ty][tx] = 'S';
+    bumps.set(tx + ',' + ty, 0);
+    spawnVine(tx, ty);
   } else if (ch === 'B') {
     if (isBig(player)) breakBrick(tx, ty);
     else { bumps.set(tx + ',' + ty, 0); sfx.bump(); }
@@ -1466,6 +1638,37 @@ function bumpBlock(tx, ty) {
     sfx.bump();
   }
   flipEnemiesOnTile(tx, ty);
+}
+/* ---------- 隐藏藤蔓跳关（1-1 水管顶端隐藏砖） ---------- */
+function spawnVine(tx, ty) {
+  vine = { tx, x: tx * TILE + 8, topY: ty * TILE, len: 0, maxLen: ty * TILE, used: false, t: 0 };
+  sfx.appear();
+  addPopup(tx * TILE + 8, ty * TILE - 14, 'VINE!');
+}
+function openWarp() {
+  if (mode !== 'play' || !vine || vine.used) return;
+  vine.used = true;
+  paused = true;
+  resetInput();
+  stopBgm();
+  sfx.powerup();
+  setOverlay('warp');
+}
+function closeWarp() {
+  paused = false;
+  resetInput();
+  startBgm();
+  setOverlay(null);
+  if (vine) vine.used = true;
+}
+function doWarp(idx) {
+  idx = clamp(idx | 0, 0, LEVEL_LIST.length - 1);
+  if (idx === levelIndex) { closeWarp(); return; }
+  unlockLevel(idx);
+  unlockAchv('warp');
+  levelIndex = idx; checkpoint = 0; runRecorded = false;
+  resetLevel(false, true);
+  showToast('🌱 跳关成功 → ' + LEVEL_LIST[idx].world + ' ' + LEVEL_LIST[idx].name);
 }
 function spawnPowerup(tx, ty, forcedType) {
   const type = forcedType || (player.power === 'small' ? 'mush' : 'flower');
@@ -1663,7 +1866,7 @@ function updateFireball(f) {
       }
       continue;
     }
-    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly') continue;
+    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
     if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
       if (f.kind === 'ice' && (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') && (e.state === 'walk' || e.state === 'fly')) {
         e.state = 'frozen'; e.timer = 300; e.vx = 0;
@@ -1673,7 +1876,7 @@ function updateFireball(f) {
         return;
       }
       const dir = f.vx > 0 ? 1 : -1;
-      const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' ? 200 : 100;
+      const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
       if (e.type === 'hammer') unlockAchv('hammer');
       addScore(pts, e.x + e.w / 2, e.y - 4);
       e.state = 'flip'; e.vy = -5.5; e.vx = dir * 0.8;
@@ -1773,15 +1976,29 @@ function stepPlayer() {
   if (jumpEdge) { input.jumpBuffer = 6; input.jumpEdge = false; }
   if (p.onGround) p.coyote = 6; else if (p.coyote > 0) p.coyote--;
 
-  if (input.jumpBuffer > 0 && p.coyote > 0) {
-    p.vy = JUMP_V; p.onGround = false; p.coyote = 0; p.jumpBuffer = 0; p.jumping = true;
-    p.ride = null;
-    sfx.jump();
-  }
-  if (p.jumping && !jumpHeld && p.vy < -3.4) { p.vy = -3.4; p.jumping = false; }
-  if (p.vy >= 0) p.jumping = false;
+  const swim = currentTheme === 'water';
+  if (swim) {
+    /* 水下物理：按住跳跃键上浮（连按加速），松手缓慢下沉 */
+    input.jumpBuffer = 0; p.jumping = false;
+    if (jumpHeld) {
+      if (p.vy > -2.35) p.vy = Math.max(p.vy - 0.46, -2.35);
+    }
+    p.vy = Math.min(p.vy + 0.17, 1.75);
+    if (p.onGround && jumpHeld) p.vy = Math.min(p.vy, -1.2);
+    if (p.y + p.vy < 0) { p.y = 0; p.vy = 0; }
+    p.onGround = false;
+    if (jumpEdge) tone(190, 0.07, { slide: 330, vol: 0.05 });
+  } else {
+    if (input.jumpBuffer > 0 && p.coyote > 0) {
+      p.vy = JUMP_V; p.onGround = false; p.coyote = 0; p.jumpBuffer = 0; p.jumping = true;
+      p.ride = null;
+      sfx.jump();
+    }
+    if (p.jumping && !jumpHeld && p.vy < -3.4) { p.vy = -3.4; p.jumping = false; }
+    if (p.vy >= 0) p.jumping = false;
 
-  p.vy = Math.min(p.vy + GRAVITY, MAX_FALL);
+    p.vy = Math.min(p.vy + GRAVITY, MAX_FALL);
+  }
   /* 上升气流（2-3 暮色天空） */
   for (const w of winds) {
     const cx = p.x + p.w / 2;
@@ -1853,6 +2070,11 @@ function stepPlayer() {
       sfx.clear();
       return;
     }
+  }
+
+  /* 隐藏藤蔓：长成后碰到藤蔓并按住跳跃键即可进入跳关区 */
+  if (vine && !vine.used && vine.len >= vine.maxLen) {
+    if (Math.abs((p.x + p.w / 2) - vine.x) < 20 && p.y < vine.topY + 20 && p.y + p.h > vine.topY - vine.len - 4 && jumpHeld) openWarp();
   }
 
   if (p.onGround && Math.abs(p.vx) > 0.2) p.walkTime += Math.abs(p.vx) / 8 + 0.55;
@@ -2045,6 +2267,31 @@ function updateEnemies() {
       e.y = e.baseY + Math.sin(e.timer * 0.06) * 12;
       continue;
     }
+    /* 海底关：乌贼（上下巡游并缓慢追向玩家） */
+    if (e.type === 'squid' && e.state === 'swim') {
+      e.timer++;
+      const ph = e.timer % 120;
+      e.vy = ph < 52 ? -0.72 : 0.86;
+      e.y += e.vy;
+      if (e.y < 20) e.y = 20;
+      const floorY = GROUND_Y - e.h - 2;
+      if (e.y > floorY) e.y = floorY;
+      const dx = (player.x + player.w / 2) - (e.x + e.w / 2);
+      if (Math.abs(dx) < 160) e.vx += Math.sign(dx) * 0.004;
+      e.vx = clamp(e.vx, -0.32, 0.32);
+      e.x += e.vx;
+      if (e.x < e.minX) { e.x = e.minX; e.vx = Math.max(0, e.vx); }
+      if (e.x + e.w > e.maxX) { e.x = e.maxX - e.w; e.vx = Math.min(0, e.vx); }
+      continue;
+    }
+    /* 海底关：红鱼（水平游动 + 正弦起伏） */
+    if (e.type === 'cheep' && e.state === 'swim') {
+      e.timer++;
+      e.x += e.vx;
+      e.y = e.baseY + Math.sin(e.timer * 0.075) * 7;
+      if (e.x + e.w < camera.x - 40) e.dead = true;
+      continue;
+    }
     e.vy = Math.min(e.vy + 0.4, 7);
     const sp = e.vx;
     e.x += sp;
@@ -2162,15 +2409,15 @@ function playerEnemyCollisions() {
       } else hurtPlayer();
       continue;
     }
-    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly') continue;
+    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
     if (!aabb(p.x + 1, p.y + 1, p.w - 2, p.h - 2, e.x, e.y, e.w, e.h)) continue;
     if (p.star > 0) {
-      defeatEnemy(e, p.facing, e.state === 'walk' || e.state === 'fly' ? 200 : 400);
+      defeatEnemy(e, p.facing, e.state === 'walk' || e.state === 'fly' || e.state === 'swim' ? 200 : 400);
       continue;
     }
     const stomping = p.vy > 0 && prevFeet <= e.y + 10;
 
-    if (e.state === 'walk' || e.state === 'fly') {
+    if (e.state === 'walk' || e.state === 'fly' || e.state === 'swim') {
       if (stomping) {
         const bottom = e.y + e.h;
         if (e.type === 'goomba') {
@@ -2180,6 +2427,9 @@ function playerEnemyCollisions() {
           e.state = 'flip'; e.vy = -5; e.vx = p.facing * 0.6;
           addScore(1000, e.x + e.w / 2, e.y - 4);
           unlockAchv('hammer');
+        } else if (e.type === 'squid' || e.type === 'cheep') {
+          e.state = 'flip'; e.vy = -4.2; e.vx = p.facing * 0.7;
+          addScore(e.type === 'squid' ? 200 : 100, e.x + e.w / 2, e.y - 4);
         } else {
           e.state = 'shell'; e.vx = 0; e.h = 14; e.y = bottom - 14;
           addScore(STOMP_SCORES[Math.min(combo, STOMP_SCORES.length - 1)], e.x + e.w / 2, e.y - 4);
@@ -2261,13 +2511,20 @@ function stepAfterFlag() {
       levelClearRewards();
       saveBest();
       if (levelIndex >= LEVEL_LIST.length - 1) recordLeaderboard();
-      setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore });
+      const w = LEVEL_LIST[levelIndex].world;
+      const ms = Math.round(rtaFrames * (1000 / 60));
+      const rec = recordSpeedrun(w, ms);
+      setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: ms, rtaBest: rec.best, rtaNew: rec.isNew });
     }
   }
 }
 
 /* ---------- 环境/粒子 ---------- */
 function updateAmbient() {
+  if (vine && vine.len < vine.maxLen) {
+    vine.len = Math.min(vine.maxLen, vine.len + 2.4);
+    if (vine.len >= vine.maxLen) addPopup(vine.x, 26, 'PRESS JUMP');
+  }
   if (bumps.size) {
     for (const [k, v] of Array.from(bumps.entries())) {
       if (v >= 11) bumps.delete(k); else bumps.set(k, v + 1);
@@ -2310,6 +2567,7 @@ function step() {
   }
   if (mode === 'flag' || mode === 'walkoff' || mode === 'clear') { stepAfterFlag(); return; }
   if (paused) return;
+  rtaFrames++;
 
   timeLeft -= 2.5 / 60;
   if (timeLeft <= 0) { timeLeft = 0; killPlayer(); return; }
@@ -2361,6 +2619,49 @@ const BUSHES = [
   { x: 100, s: 2 }, { x: 118, s: 1 }, { x: 137, s: 2 }, { x: 155, s: 1 }, { x: 168, s: 2 }, { x: 188, s: 1 },
 ];
 function drawBackground(g, camX) {
+  if (currentTheme === 'water') {
+    /* 海底：深蓝水色 + 水面波光 + 斜射光柱 + 礁石剪影 + 水草 + 上升气泡 */
+    const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
+    grad.addColorStop(0, '#1a6cc8'); grad.addColorStop(0.55, '#0b3f86'); grad.addColorStop(1, '#06224a');
+    g.fillStyle = grad; g.fillRect(0, 0, VIEW_W, VIEW_H);
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 46 - Math.floor(camX * 0.5 + gameTime * 0.4)) % 552 + 552) % 552 - 46;
+      g.fillStyle = 'rgba(160,230,255,0.16)';
+      g.fillRect(x + Math.sin(gameTime * 0.08 + i) * 6, 2 + (i % 3) * 3, 30, 2);
+    }
+    for (let i = 0; i < 6; i++) {
+      const lx = ((i * 84 - Math.floor(camX * 0.3)) % 504 + 504) % 504 - 60;
+      g.fillStyle = 'rgba(140,225,255,0.07)';
+      g.beginPath();
+      g.moveTo(lx, 0); g.lineTo(lx + 26, 0); g.lineTo(lx + 74, VIEW_H); g.lineTo(lx + 22, VIEW_H);
+      g.closePath(); g.fill();
+    }
+    const off = Math.floor(camX * 0.4);
+    for (let i = -1; i < 5; i++) {
+      const rx = ((i * 130 - off) % 650 + 650) % 650 - 130;
+      g.fillStyle = '#0a2f60';
+      g.beginPath(); g.moveTo(rx, GROUND_Y); g.lineTo(rx + 22, GROUND_Y - 54); g.lineTo(rx + 44, GROUND_Y - 82);
+      g.lineTo(rx + 70, GROUND_Y - 44); g.lineTo(rx + 104, GROUND_Y); g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      const wx = ((i * 37 - Math.floor(camX * 0.85)) % 518 + 518) % 518 - 24;
+      const hgt = 24 + (i % 4) * 10;
+      g.strokeStyle = i % 2 ? '#0f8a54' : '#0c6e48';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(wx, GROUND_Y);
+      g.quadraticCurveTo(wx + Math.sin(gameTime * 0.05 + i) * 6, GROUND_Y - hgt / 2, wx + Math.sin(gameTime * 0.05 + i * 1.7) * 4, GROUND_Y - hgt);
+      g.stroke();
+    }
+    g.lineWidth = 1;
+    for (let i = 0; i < 22; i++) {
+      const bx = (((i * 53) - Math.floor(camX * 0.6)) % 560 + 560) % 560 - 30 + Math.sin(gameTime * 0.03 + i) * 5;
+      const by = VIEW_H - ((gameTime * (0.35 + (i % 5) * 0.12) + i * 47) % (VIEW_H + 30));
+      g.strokeStyle = 'rgba(190,240,255,0.5)';
+      g.beginPath(); g.arc(bx, by, 1.5 + (i % 3), 0, Math.PI * 2); g.stroke();
+    }
+    return;
+  }
   if (currentTheme === 'cave') {
     g.fillStyle = '#0c1d33';
     const off = Math.floor((camX * 0.35) % 32);
@@ -2459,6 +2760,7 @@ function themeTiles() {
   if (currentTheme === 'cave') return TILE_CAVE;
   if (currentTheme === 'desert') return TILE_DESERT;
   if (currentTheme === 'castle') return TILE_CASTLE;
+  if (currentTheme === 'water') return TILE_WATER;
   return null;
 }
 function drawTiles(g, camX) {
@@ -2598,6 +2900,27 @@ function drawFlagpole(g, camX) {
   g.drawImage(SPR.flag, bx - 8, fy);                      /* 三角旗挂在杆左侧 */
 }
 
+/* ---------- 隐藏藤蔓 ---------- */
+function drawVine(g, camX) {
+  if (!vine) return;
+  const sx = Math.round(vine.x - camX);
+  if (sx < -16 || sx > VIEW_W + 16) return;
+  const top = Math.round(vine.topY - vine.len);
+  const bot = vine.topY;
+  px(g, sx - 2, top, 4, bot - top, '#1b9d00');
+  px(g, sx - 1, top, 1, bot - top, '#93dc00');
+  for (let y = bot - 10, k = 0; y > top + 4; y -= 14, k++) {
+    const dir = k % 2 ? 1 : -1;
+    px(g, sx + dir * 2 + (dir > 0 ? 0 : -6), y, 6, 4, k % 3 === 0 ? '#93dc00' : '#1b9d00');
+    px(g, sx + dir * 2 + (dir > 0 ? 1 : -5), y + 1, 3, 2, '#005000');
+  }
+  px(g, sx - 1, top - 3, 2, 4, '#93dc00');
+  if (vine.len >= vine.maxLen && !vine.used && Math.floor(gameTime / 12) % 2) {
+    px(g, sx - 4, top + 2, 8, 2, '#fcd800');
+    px(g, sx - 2, top, 4, 2, '#fcd800');
+  }
+}
+
 /* ---------- 玩家 ---------- */
 function drawPlayer(g, camX) {
   const p = player;
@@ -2681,6 +3004,17 @@ function drawEnemy(g, e, camX) {
     } else {
       const open = e.emerge === 2 && Math.floor(gameTime / 10) % 2 === 0;
       g.drawImage(open ? SPR.piranha[1] : SPR.piranha[0], px0, py0);
+    }
+    return;
+  }
+  if (e.type === 'squid' || e.type === 'cheep') {
+    const fx = Math.round(e.x - 1 - camX), fy = Math.round(e.y);
+    const fr = Math.floor((gameTime + (e.timer || 0)) / 10) % 2;
+    const img = SPR[e.type][fr];
+    if (e.state === 'flip') {
+      g.save(); g.translate(fx, fy + e.h); g.scale(1, -1); g.drawImage(img, 0, -e.h); g.restore();
+    } else {
+      g.drawImage(img, fx, fy - 1);
     }
     return;
   }
@@ -2781,12 +3115,14 @@ function render() {
   const g = ctx;
   const camX = Math.floor(camera.x);
   g.fillStyle = currentTheme === 'cave' ? '#081420' : currentTheme === 'sky' ? '#3b6cf0'
-    : currentTheme === 'desert' ? '#f0a040' : currentTheme === 'castle' ? '#0c0814' : '#5c94fc';
+    : currentTheme === 'desert' ? '#f0a040' : currentTheme === 'castle' ? '#0c0814'
+    : currentTheme === 'water' ? '#0b3f86' : '#5c94fc';
   g.fillRect(0, 0, VIEW_W, VIEW_H);
   drawBackground(g, camX);
   drawLava(g, camX);
   drawCastle(g, camX);
   if (currentTheme !== 'castle') drawFlagpole(g, camX);
+  drawVine(g, camX);
   drawWinds(g, camX);
   drawPlatforms(g, camX);
   for (const e of enemies) if (e.active && !e.dead && e.type === 'piranha' && e.state === 'plant') drawEnemy(g, e, camX);
@@ -2814,6 +3150,13 @@ const topbarEl = document.getElementById('topbar');
 const hintBarEl = document.getElementById('hintBar');
 const touchEl = document.getElementById('touch');
 const setBtn = document.getElementById('setBtn');
+const rtaLabelEl = document.getElementById('rtaLabel');
+let lastRtaText = '';
+function updateRtaLabel() {
+  if (!rtaLabelEl) return;
+  const txt = '⏱ ' + (mode === 'title' ? '--:--.--' : fmtRta(rtaFrames * 1000 / 60));
+  if (txt !== lastRtaText) { lastRtaText = txt; rtaLabelEl.textContent = txt; }
+}
 const toastsEl = document.getElementById('toasts');
 function showToast(text) {
   if (!toastsEl) return;
@@ -2851,7 +3194,7 @@ function setOverlay(kind, data = {}) {
     const contIdx = clamp(progress.unlocked, 0, LEVEL_LIST.length - 1);
     const contLv = LEVEL_LIST[contIdx];
     html = '<div class="panel">' +
-      '<div class="kicker">2 WORLDS · 7 COURSES · 8-BIT PLATFORMER</div>' +
+      '<div class="kicker">3 WORLDS · 8 COURSES · 8-BIT PLATFORMER</div>' +
       '<h1 class="logo-cn">超级马里奥</h1>' +
       '<div class="logo-sub">SUPER MARIO · 网页原版</div>' +
       '<div class="btn-row">' +
@@ -2863,14 +3206,14 @@ function setOverlay(kind, data = {}) {
       '<button class="btn ghost small" data-action="open-settings" type="button">⚙ 设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">🏆 成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
       '</div>' +
-      '<div class="tip">Enter / 空格 开始 · 1–7 选关 · 音量 / 难度 / CRT 可在设置中调整</div>' +
+      '<div class="tip">Enter / 空格 开始 · 1–8 选关 · 每关自动记录速通用时 · 设置可调音量 / 难度 / CRT</div>' +
       leaderboardHtml(3) +
       '</div>';
   } else if (kind === 'pause') {
     html = '<div class="panel">' +
       '<div class="kicker">PAUSED · ' + cur.world + '</div>' +
       '<h2 class="panel-title">暂停中</h2>' +
-      '<div class="tip">' + cur.world + ' ' + cur.name + ' · 难度：' + DIFF[settings.difficulty].label + '</div>' +
+      '<div class="tip">' + cur.world + ' ' + cur.name + ' · 难度：' + DIFF[settings.difficulty].label + ' · 用时 ' + fmtRta(rtaFrames * 1000 / 60) + (speedrun[cur.world] ? ' · 最佳 ' + fmtRta(speedrun[cur.world].ms) : '') + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="resume" type="button">继续游戏</button>' +
       '<button class="btn ghost" data-action="restart" type="button">重新开始</button>' +
@@ -2922,6 +3265,8 @@ function setOverlay(kind, data = {}) {
       '<div><span>得分</span><b>' + pad(data.score, 6) + '</b></div>' +
       '<div><span>金币</span><b>x ' + pad(data.coins, 2) + '</b></div>' +
       '<div><span>剩余时间奖励</span><b>+ ' + (data.bonus || 0) + '</b></div>' +
+      '<div><span>通关用时</span><b>' + fmtRta(data.rtaMs) + '</b></div>' +
+      '<div><span>最佳用时</span><b class="rta-best">' + fmtRta(data.rtaBest) + (data.rtaNew ? ' ★ 新纪录' : '') + '</b></div>' +
       '<div class="total"><span>总分</span><b>' + pad(data.total, 6) + '</b></div>' +
       '</div>' +
       '<div class="btn-row">' +
@@ -2930,6 +3275,21 @@ function setOverlay(kind, data = {}) {
       '</div>' +
       '<div class="tip">' + (finalLevel ? '最高分 ' + pad(data.best || 0, 6) + ' · 已记入本地排行榜' : '下一关：' + nextLv.world + ' ' + nextLv.name + ' · 强化状态保留') + '</div>' +
       (finalLevel ? leaderboardHtml(3) : '') +
+      '</div>';
+  } else if (kind === 'warp') {
+    const dests = [3, 4, 5, 7].filter((i) => i < LEVEL_LIST.length);
+    const btns = dests.map((i) => {
+      const lv = LEVEL_LIST[i];
+      return '<button class="level-btn" data-action="warp-choose" data-level="' + i + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span></button>';
+    }).join('');
+    html = '<div class="panel warp-panel">' +
+      '<div class="kicker">WARP ZONE · HIDDEN VINE</div>' +
+      '<h2 class="panel-title gold">跳关藤蔓</h2>' +
+      '<div class="tip">选择要前往的关卡（将直接解锁并记录「跳关大师」成就）</div>' +
+      '<div class="level-select">' + btns + '</div>' +
+      '<div class="btn-row">' +
+      '<button class="btn ghost small" data-action="warp-cancel" type="button">留在 ' + cur.world + ' 继续</button>' +
+      '</div>' +
       '</div>';
   } else if (kind === 'gameover') {
     html = '<div class="panel">' +
@@ -2963,6 +3323,10 @@ overlayEl.addEventListener('click', (e) => {
   } else if (action === 'locked') {
     showToast('通关上一关后解锁这一关');
   } else if (action === 'next') startNextLevel();
+  else if (action === 'warp-choose') {
+    const lvl = parseInt(btn.dataset.level, 10);
+    doWarp(Number.isFinite(lvl) ? lvl : 3);
+  } else if (action === 'warp-cancel') closeWarp();
   else if (action === 'resume') togglePause(false);
   else if (action === 'open-settings') {
     settingsReturn = overlayKind === 'pause' ? 'pause' : 'title';
@@ -3202,6 +3566,7 @@ function frame(ts) {
     if (acc > STEP * 4) acc = 0;
   }
   render();
+  updateRtaLabel();
   requestAnimationFrame(frame);
 }
 
@@ -3226,6 +3591,7 @@ window.__MARIO__ = {
         star: player.star, ride: !!player.ride,
         cam: +camera.x.toFixed(1), enemies: enemies.filter((e) => e.active && !e.dead).length,
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
+        vine: !!vine, rtaMs: Math.round(rtaFrames * 1000 / 60),
       };
     },
     tile(tx, ty) { return (ty >= 0 && ty < LEVEL_H && tx >= 0 && tx < LEVEL_W) ? grid[ty][tx] : ''; },
@@ -3275,6 +3641,12 @@ window.__MARIO__ = {
     pollPad() { pollGamepad(); },
     overlayKind() { return overlayKind; },
     clearInfo() { return { mode, clearTimer, clearShown }; },
+    vineInfo() { return vine ? { tx: vine.tx, x: vine.x, topY: vine.topY, len: +vine.len.toFixed(1), maxLen: vine.maxLen, used: vine.used, grown: vine.len >= vine.maxLen } : null; },
+    warpChoose(i) { doWarp(i); },
+    warpCancel() { closeWarp(); },
+    rta() { return { frames: rtaFrames, ms: Math.round(rtaFrames * 1000 / 60), text: fmtRta(rtaFrames * 1000 / 60) }; },
+    speedrun() { return JSON.parse(JSON.stringify(speedrun)); },
+    resetSpeedrun() { speedrun = {}; saveSpeedrun(); },
     render() { render(); },
     renderScene(camX, pxX, feetY, power, t) {
       camera.x = clamp(camX, 0, MAX_CAM_X);
