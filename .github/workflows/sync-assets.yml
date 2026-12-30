@@ -1,0 +1,32 @@
+name: sync-assets
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-assets.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download updated assets
+        run: |
+          set -e
+          curl -fsSL -A 'Mozilla/5.0' --retry 5 --retry-delay 3 --retry-all-errors --max-time 60 'https://aka.doubaocdn.com/s/BwhvqPDrCQ' -o index.html
+          curl -fsSL -A 'Mozilla/5.0' --retry 5 --retry-delay 3 --retry-all-errors --max-time 60 'https://aka.doubaocdn.com/s/y6rzbCatPV' -o README.md
+          curl -fsSL -A 'Mozilla/5.0' --retry 5 --retry-delay 3 --retry-all-errors --max-time 60 'https://aka.doubaocdn.com/s/Vg1lvGRcGu' -o preview.png
+          ls -la index.html README.md preview.png
+      - name: Commit and push
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html README.md preview.png
+          if git diff --cached --quiet; then echo 'no changes'; exit 0; fi
+          git commit -m 'feat: add developer mode (cheats) panel'
+          git push origin main
+          git push origin main:gh-pages --force
