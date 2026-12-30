@@ -1,0 +1,31 @@
+name: sync-assets
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-assets.yml'
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download files
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/DmGFLmiJuR" -o index.html
+          curl -fsSL "https://aka.doubaocdn.com/s/ngoyQ1S1pU" -o README.md
+          curl -fsSL "https://aka.doubaocdn.com/s/Qvs4jHngmG" -o preview.png
+          wc -c index.html README.md preview.png
+      - name: Commit and push to main and gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html README.md preview.png
+          git diff --cached --stat
+          git commit -m "feat: 7 levels + boss + new enemies, settings, achievements, gamepad" || echo "nothing to commit"
+          git push origin main
+          git push origin main:gh-pages --force
