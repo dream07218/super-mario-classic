@@ -1620,6 +1620,7 @@ function fmtRta(ms) {
 }
 function recordSpeedrun(world, ms) {
   const prev = speedrun[world];
+  if (!(ms > 0)) return { best: prev ? prev.ms : undefined, isNew: false };
   if (prev && ms >= prev.ms) return { best: prev.ms, isNew: false };
   let date = '';
   try { date = new Date().toLocaleDateString('zh-CN'); } catch (err) {}
@@ -1647,7 +1648,7 @@ let fxList = [], shakeT = 0, shakeMag = 0, flashT = 0, flashT0 = 1, flashCol = '
 let levelMeta = null, firebars = [], cannons = [], springs = [], winds = [], lavas = [], hammers = [], bossFires = [], bossTipShown = false;
 let camera = { x: 0 };
 let player = null;
-let flagY = 56, flagPhase = 0, flagTimer = 0, clearTimer = 0, deathTimer = 0, clearShown = false;
+let flagY = 56, flagPhase = 0, flagTimer = 0, clearTimer = 0, deathTimer = 0, clearShown = false, speedrunValid = true;
 let combo = 0, gameTime = 0, timeBonus = 0, godMode = false, autoLoop = true;
 /* 开发者模式（作弊）：开关状态在 dev，持久化只记 settings.devMode */
 const dev = { on: false, god: false, infTime: false, multiJump: false, infFire: false };
@@ -1699,6 +1700,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   items = []; fireballs = []; particles = []; coinPops = []; popups = []; bumps = new Map();
   fxList = []; shakeT = 0; shakeMag = 0; flashT = 0;
   flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
+  speedrunValid = true; runStats.damaged = false;
   vine = null; rtaFrames = 0;
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
@@ -1835,7 +1837,7 @@ function closeWarp() {
   resetInput();
   startBgm();
   setOverlay(null);
-  if (vine) vine.used = true;
+  if (vine) vine.used = false;
 }
 function doWarp(idx) {
   idx = clamp(idx | 0, 0, LEVEL_LIST.length - 1);
@@ -2415,9 +2417,7 @@ function castGlobal(kind, lv, def) {
       if (e.state === 'frozen') continue;
       if (tryFreeze(e)) continue;
       if (e.state === 'walk' || e.state === 'shell' || e.state === 'shellSlide' || e.state === 'fly' || e.state === 'swim') {
-        addScore(100, e.x + e.w / 2, e.y - 4);
-        e.state = 'flip'; e.vy = -5.5; e.vx = (e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1) * 0.8;
-        sfx.kick();
+        defeatEnemy(e, e.x + e.w / 2 < p.x + p.w / 2 ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
       }
     }
     const gcx = p.x + p.w / 2, gcy = p.y + p.h / 2;
@@ -2502,9 +2502,11 @@ function updateFireball(f) {
     if (f.rr > f.maxR) { f.dead = true; return; }
     for (const e of enemies) {
       if (e.dead || !e.active || e.type === 'bowser' || e.type === 'piranha') continue;
-      if (e.state !== 'walk' && e.state !== 'fly') continue;
+      if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
       const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
-      if (d <= f.rr + 8 && d >= f.rr - 16) tryFreeze(e);
+      if (d <= f.rr + 10 && d >= f.rr - 18) {
+        if (!tryFreeze(e)) defeatEnemy(e, e.x + e.w / 2 < cx ? -1 : 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
+      }
     }
     return;
   }
@@ -2615,11 +2617,7 @@ function updateFireball(f) {
     markHit(f, e);
     impactFx(f, e);
     if (f.kind === 'ice') {
-      if (!tryFreeze(e)) {
-        addScore(100, e.x + e.w / 2, e.y - 4);
-        e.state = 'flip'; e.vy = -5.5; e.vx = (f.dir || 1) * 0.8;
-        sfx.kick();
-      }
+      if (!tryFreeze(e)) defeatEnemy(e, f.dir || 1, e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100);
       if (f.frost > 0) frostAround(f, e);
       if (!keepAfterHit(f)) { endProj(f); return; }
       continue;
@@ -3093,6 +3091,7 @@ function updateEnemies() {
       if (b.state !== 'walk' && b.state !== 'shell' && b.state !== 'fly' && b.state !== 'frozen') continue;
       if (!aabb(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h)) continue;
       flipEnemy(b, a.vx > 0 ? 1 : -1);
+      if (b.type === 'hammer') unlockAchv('hammer');
       a.slideKills = (a.slideKills || 0) + 1;
       if (a.slideKills >= 3) unlockAchv('shell3');
     }
@@ -3266,7 +3265,7 @@ function stepAfterFlag() {
       if (levelIndex >= LEVEL_LIST.length - 1) recordLeaderboard();
       const w = LEVEL_LIST[levelIndex].world;
       const ms = Math.round(rtaFrames * (1000 / 60));
-      const rec = recordSpeedrun(w, ms);
+      const rec = speedrunValid ? recordSpeedrun(w, ms) : { best: speedrun[w] ? speedrun[w].ms : undefined, isNew: false };
       setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: ms, rtaBest: rec.best, rtaNew: rec.isNew });
     }
   }
@@ -3308,6 +3307,7 @@ function updateAmbient() {
 
 /* ---------- 单步更新 ---------- */
 function step() {
+  if (mode === 'play' && paused) return;
   gameTime++;
   updateAmbient();
   if (mode === 'title') return;
@@ -4569,7 +4569,8 @@ function devAction(a) {
   if (a === 'clear-level') {
     if (mode !== 'play' || !player) { showToast('仅游戏中可设置直接过关'); return; }
     if (player.hidden) return;
-    player.hidden = true; mode = 'clear'; clearTimer = 0;
+    player.hidden = true; mode = 'clear'; clearTimer = 0; clearShown = false;
+    paused = false; speedrunValid = false; resetInput(); setOverlay(null);
     timeBonus = Math.ceil(timeLeft) * 50;
     score += timeBonus;
     stopBgm();
@@ -4684,6 +4685,7 @@ window.addEventListener('keydown', (e) => {
       setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn);
       return;
     }
+    if (overlayKind === 'warp') { e.preventDefault(); closeWarp(); return; }
     e.preventDefault();
     togglePause();
     return;
