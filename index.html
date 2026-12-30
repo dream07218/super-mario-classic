@@ -1668,7 +1668,7 @@ function makePlayer(startX) {
     x: startX, y: GROUND_Y - 16, w: 12, h: 16, vx: 0, vy: 0, prevY: GROUND_Y - 16,
     onGround: true, facing: 1, power: 'small', invuln: 0, transform: 0,
     jumping: false, coyote: 0, skidding: false, walkTime: 0, hidden: false,
-    star: 0, ride: null, atkLv: 1, shootCd: 0,
+    star: 0, ride: null, atkLv: 1, atkCharge: 0, shootCd: 0,
   };
 }
 const isBig = (p) => p.power !== 'small';
@@ -1684,6 +1684,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   const lv = buildLevel(levelIndex);
   const carry = keepPower && player && player.power !== 'small' ? player.power : 'small';
   const carryAtkLv = ATK_DEFS[carry] ? clamp(player.atkLv || 1, 1, 9) : 1;
+  const carryAtkCharge = ATK_DEFS[carry] && carryAtkLv < 9 ? clamp(player.atkCharge || 0, 0, (ATK_UP_NEED[carryAtkLv - 1] || 2) - 1) : 0;
   levelMeta = lv;
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms;
   if (lv.boss) enemies = enemies.concat([makeBowser(lv.boss)]);
@@ -1705,7 +1706,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
   if (carry !== 'small') { player.power = carry; player.h = 28; player.y = GROUND_Y - 28; }
-  if (ATK_DEFS[carry]) player.atkLv = carryAtkLv;
+  if (ATK_DEFS[carry]) { player.atkLv = carryAtkLv; player.atkCharge = carryAtkCharge; }
   camera.x = clamp(startPx - 96, 0, MAX_CAM_X);
   timeLeft = Math.round((lv.time || 400) * DIFF[settings.difficulty].timeMul); timeBonus = 0; combo = 0;
   paused = false; mode = 'play';
@@ -1898,7 +1899,7 @@ function collectTileCoins(p) {
 }
 
 /* ---------- 道具 ---------- */
-const POWER_FORM = { flower: 'fire', fire: 'fire', iceflower: 'ice', ice: 'ice', thunderflower: 'thunder', thunder: 'thunder', boomflower: 'boom', boom: 'boom' };
+const POWER_FORM = { flower: 'fire', fire: 'fire', fireflower: 'fire', iceflower: 'ice', ice: 'ice', thunderflower: 'thunder', thunder: 'thunder', boomflower: 'boom', boom: 'boom' };
 function applyPower(kind) {
   const p = player;
   const feet = p.y + p.h;
@@ -1912,19 +1913,30 @@ function applyPower(kind) {
   if (!form) return;
   const lv = clamp(p.atkLv || 1, 1, 9);
   if (p.power === form) {
-    /* 同形态再吃同色花 → 升 1 级（1-9 级，每级都是新的攻击形态） */
+    /* 同形态再吃同色花 → 累积充能；集满 ATK_UP_NEED[lv-1] 朵才升 1 级（1-9 级，每级都是新的攻击形态） */
     if (lv < 9) {
-      p.atkLv = lv + 1;
-      p.transform = 24;
-      p.shootCd = 0;
-      fxLevelUp(form, p.atkLv, false);
-      const info = atkInfo(form, p.atkLv);
-      addPopup(p.x + p.w / 2, p.y - 10, 'LV' + p.atkLv);
-      showToast(ATK_NAMES[form] + ' 升级 Lv.' + p.atkLv + ' · ' + info.name + '：' + info.desc);
-      if (form === 'fire' && p.atkLv >= 3) unlockAchv('fire3');
-      if (p.atkLv >= 9) unlockAchv('atk9');
-      addScore(2000, p.x + p.w / 2, p.y - 14);
-      sfx.powerup();
+      const need = ATK_UP_NEED[lv - 1] || 2;
+      const cur = clamp(p.atkCharge || 0, 0, need - 1) + 1;
+      if (cur >= need) {
+        p.atkLv = lv + 1;
+        p.atkCharge = 0;
+        p.transform = 24;
+        p.shootCd = 0;
+        fxLevelUp(form, p.atkLv, false);
+        const info = atkInfo(form, p.atkLv);
+        addPopup(p.x + p.w / 2, p.y - 10, 'LV' + p.atkLv);
+        showToast(ATK_NAMES[form] + ' 升级 Lv.' + p.atkLv + ' · ' + info.name + '：' + info.desc);
+        if (form === 'fire' && p.atkLv >= 3) unlockAchv('fire3');
+        if (p.atkLv >= 9) unlockAchv('atk9');
+        addScore(2000, p.x + p.w / 2, p.y - 14);
+        sfx.powerup();
+      } else {
+        p.atkCharge = cur;
+        addPopup(p.x + p.w / 2, p.y - 10, cur + '/' + need);
+        showToast(ATK_NAMES[form] + ' 同色花充能 ' + cur + '/' + need + '（集满 ' + need + ' 朵升至 Lv.' + (lv + 1) + '）');
+        addScore(500, p.x + p.w / 2, p.y - 4);
+        sfx.powerup();
+      }
       return;
     }
     addScore(2000, p.x + p.w / 2, p.y - 4);
@@ -1932,9 +1944,10 @@ function applyPower(kind) {
     sfx.powerup();
     return;
   }
-  /* 换形态：攻击等级保留（切换形态不丢级） */
+  /* 换形态：攻击等级与充能进度都保留（切换形态不丢级、不丢充能） */
   if (p.power === 'small') { p.h = 28; p.y = feet - 28; }
   p.power = form;
+  p.atkCharge = lv < 9 ? clamp(p.atkCharge || 0, 0, (ATK_UP_NEED[lv - 1] || 2) - 1) : 0;
   p.transform = 24;
   p.shootCd = 0;
   fxLevelUp(form, lv, true);
@@ -1988,7 +2001,7 @@ function updateItem(it) {
     if (it.y > VIEW_H + 32) { it.dead = true; return; }
   }
   if (mode === 'play' && aabb(player.x, player.y, player.w, player.h, it.x + 2, it.y + 2, it.w - 4, it.h - 4)) {
-    if (it.type === 'mush' || it.type === 'flower' || it.type === 'iceflower' || it.type === 'thunderflower' || it.type === 'boomflower') applyPower(it.type);
+    if (it.type === 'mush' || it.type === 'flower' || it.type === 'fireflower' || it.type === 'iceflower' || it.type === 'thunderflower' || it.type === 'boomflower') applyPower(it.type);
     else if (it.type === 'oneup') {
       lives += 1;
       addPopup(player.x + player.w / 2, player.y - 6, '1UP');
@@ -2006,6 +2019,8 @@ function updateItem(it) {
 
 /* ---------- 攻击形态与等级：4 种攻击形态 × 9 级，每一级都是全新攻击形态 ---------- */
 const ATK_NAMES = { fire: '🔥 火焰', ice: '❄️ 冰冻', thunder: '⚡ 雷电', boom: '🪃 回旋镖' };
+/* 同色花充能：升到下一级需要吃满的同色花朵数（下标 = 当前等级 - 1），合计 21 朵才能从 Lv.1 升到 Lv.9 */
+const ATK_UP_NEED = [2, 2, 2, 2, 3, 3, 3, 4];
 const ATK_DEFS = {
   fire: [
     { n: '火球', d: '弹地前进的基础火球', cap: 2, cd: 8, shots: [{ st: 'ball', r: 4, vx: 4.2, vy: 2 }] },
@@ -2642,8 +2657,21 @@ function hurtPlayer() {
   spawnFx('hitflash', p.x + p.w / 2, p.y + p.h / 2, { scale: 1.5 });
   addShake(3, 10); addFlash('#ff2828', 0.32, 8);
   if (p.power === 'small') { killPlayer(); return; }
+  if (ATK_DEFS[p.power] && (p.atkLv || 1) > 1) {
+    /* 攻击形态受创：只降 1 级并保留形态，不再直接清零回 Lv.1（充能清零） */
+    const oldLv = p.atkLv || 1;
+    p.atkLv = oldLv - 1;
+    p.atkCharge = 0;
+    p.shootCd = 0;
+    p.invuln = 120; p.transform = 20;
+    const info = atkInfo(p.power, p.atkLv);
+    addPopup(p.x + p.w / 2, p.y - 10, '-' + (oldLv - p.atkLv) + 'LV');
+    showToast('💔 受到攻击：' + ATK_NAMES[p.power] + ' Lv.' + oldLv + ' → Lv.' + p.atkLv + ' · ' + info.name + '：' + info.desc);
+    sfx.shrink();
+    return;
+  }
   const feet = p.y + p.h;
-  p.power = 'small'; p.h = 16; p.y = feet - 16; p.atkLv = 1; p.shootCd = 0;
+  p.power = 'small'; p.h = 16; p.y = feet - 16; p.atkLv = 1; p.atkCharge = 0; p.shootCd = 0;
   p.invuln = 120; p.transform = 20;
   sfx.shrink();
 }
@@ -3322,7 +3350,17 @@ function step() {
         recordLeaderboard();
         setOverlay('gameover', { score, coins, progress: clamp(Math.round((player.x / POLE_X) * 100), 0, 99) });
       } else {
-        resetLevel(checkpoint > 0);
+        /* 阵亡后保留攻击形态并只降 1 级（充能清零）；Lv.1 或大马里奥则退回小马里奥 */
+        const dp = player;
+        if (ATK_DEFS[dp.power] && (dp.atkLv || 1) > 1) {
+          dp.atkLv = (dp.atkLv || 1) - 1;
+          dp.atkCharge = 0;
+        } else {
+          dp.power = 'small';
+          dp.atkLv = 1;
+          dp.atkCharge = 0;
+        }
+        resetLevel(checkpoint > 0, true);
       }
     }
     return;
@@ -4152,6 +4190,13 @@ function drawHUD(g) {
     const n = clamp(player.atkLv || 1, 1, 9);
     const bx = 24 + tag.t.length * 8 + 3;
     for (let i = 0; i < 9; i++) px(g, bx + i * 3, 25, 2, 4, i < n ? tag.c : '#303030');
+    /* 当前等级的“同色花充能”进度格：白色实心 = 已获得，灰空 = 还差 */
+    if (n < 9) {
+      const need = ATK_UP_NEED[n - 1] || 2;
+      const cur = clamp(player.atkCharge || 0, 0, need - 1);
+      const cx = bx + 31;
+      for (let i = 0; i < need; i++) px(g, cx + i * 4, 25, 3, 4, i < cur ? '#fcfcfc' : '#585858');
+    }
   }
   if (player && player.star > 0) drawText(g, 'STAR', 24, tag ? 32 : 24, Math.floor(gameTime / 5) % 2 ? '#fcd800' : '#ffffff', '#000000');
   if (dev.on) drawText(g, 'DEV', 4, VIEW_H - 10, Math.floor(gameTime / 20) % 2 ? '#fcd800' : '#ff5a5a', '#000000');
@@ -4509,11 +4554,13 @@ function devSetPower(kind) {
   p.y = feet - p.h;
   p.transform = 16;
   p.shootCd = 0;
-  if (!ATK_DEFS[kind]) { /* 非攻击形态时回到 Lv.1 */
+  if (!ATK_DEFS[kind]) { /* 非攻击形态时回到 Lv.1，充能清零 */
     p.atkLv = 1;
+    p.atkCharge = 0;
     showToast(kind === 'small' ? '🍄 小马里奥' : '🍄 大马里奥');
   } else {
     p.atkLv = clamp(p.atkLv || 1, 1, 9);
+    p.atkCharge = p.atkLv < 9 ? clamp(p.atkCharge || 0, 0, (ATK_UP_NEED[p.atkLv - 1] || 2) - 1) : 0;
     const info = atkInfo(kind, p.atkLv);
     showToast(ATK_NAMES[kind] + ' 形态 Lv.' + info.lv + ' · ' + info.name);
   }
@@ -4532,6 +4579,7 @@ function devSetAtkLv(kind, n) {
   }
   const form = p.power;
   p.atkLv = lv;
+  p.atkCharge = 0;
   p.shootCd = 0;
   fxLevelUp(form, lv, false);
   unlockAchv(form);
@@ -4816,7 +4864,7 @@ window.__MARIO__ = {
         mode, paused, overlay: overlayKind, score, coins, lives, time: +timeLeft.toFixed(1),
         level: levelIndex, world: LEVEL_LIST[levelIndex].world, theme: currentTheme,
         x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
-        w: player.w, h: player.h, power: player.power, atkLv: player.atkLv || 1, fireLv: player.atkLv || 1, shootCd: player.shootCd || 0, onGround: player.onGround, facing: player.facing,
+        w: player.w, h: player.h, power: player.power, atkLv: player.atkLv || 1, fireLv: player.atkLv || 1, atkCharge: player.atkCharge || 0, atkNeed: ATK_DEFS[player.power] && (player.atkLv || 1) < 9 ? (ATK_UP_NEED[(player.atkLv || 1) - 1] || 2) : 0, shootCd: player.shootCd || 0, onGround: player.onGround, facing: player.facing,
         star: player.star, ride: !!player.ride,
         cam: +camera.x.toFixed(1), enemies: enemies.filter((e) => e.active && !e.dead).length,
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
@@ -4848,8 +4896,8 @@ window.__MARIO__ = {
     clearWalkers() { enemies.forEach((e) => { if (e.type !== 'piranha') e.dead = true; }); },
     teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, MAX_CAM_X); },
     power(p) { const feet = player.y + player.h; player.power = p; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; player.shootCd = 0; },
-    fireLv(n) { player.atkLv = clamp(n | 0 || 1, 1, 9); },
-    atkLv(kind, n) { if (kind && ATK_DEFS[kind]) { const feet = player.y + player.h; player.power = kind; if (kind !== 'small') { player.h = 28; player.y = feet - 28; } } player.atkLv = clamp((n === undefined ? kind : n) | 0 || 1, 1, 9); player.shootCd = 0; },
+    fireLv(n) { player.atkLv = clamp(n | 0 || 1, 1, 9); player.atkCharge = 0; },
+    atkLv(kind, n) { if (kind && ATK_DEFS[kind]) { const feet = player.y + player.h; player.power = kind; if (kind !== 'small') { player.h = 28; player.y = feet - 28; } } player.atkLv = clamp((n === undefined ? kind : n) | 0 || 1, 1, 9); player.atkCharge = 0; player.shootCd = 0; },
     atkTable(kind, lv) { const d = atkDef(kind, lv); return d ? { name: d.n, desc: d.d, cap: d.cap, shots: d.shots.length, global: !!d.global, modes: d.shots.map((s) => s.mode || 'ball'), styles: d.shots.map((s) => s.st || 'ball') } : null; },
     shoot() { shootFireball(); },
     projs() { return fireballs.filter((f) => !f.dead).map((f) => ({ kind: f.kind, style: f.style, mode: f.mode, x: +f.x.toFixed(1), y: +f.y.toFixed(1), w: f.w, h: f.h, vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), lv: f.lv, pierce: f.pierce, splash: f.splash, frost: f.frost, chain: f.chain, dmg: f.dmg, t: f.t, ttl: f.ttl, hits: f.hits.length, child: !!f.child })); },
