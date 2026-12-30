@@ -1,0 +1,18 @@
+{
+  "name": "super-mario-classic",
+  "productName": "Super Mario Classic",
+  "version": "1.0.0",
+  "description": "超级马里奥 · 8 世界 32 关 · Windows 桌面离线版",
+  "main": "main.js",
+  "author": "dream07218",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-packager . SuperMarioClassic --platform=win32 --arch=x64 --out=build_out --overwrite --asar --icon=icon.ico --app-version=1.0.0 --prune=true --ignore=icon-preview.png"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.3"
+  }
+}

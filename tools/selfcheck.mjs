@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Super Mario Classic · 静态自检（零依赖，CI 与本地均可运行：node tools/selfcheck.mjs）
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const htmlPath = join(root, 'index.html');
+const html = readFileSync(htmlPath, 'utf8');
+const errors = [];
+const ok = (cond, msg) => { if (!cond) errors.push(msg); };
+
+ok(html.length > 500000, 'index.html 体积异常（应包含内联像素图集）');
+ok((html.match(/<script>/g) || []).length === 1, '应只有 1 个内联 <script>');
+ok((html.match(/<style>/g) || []).length === 1, '应只有 1 个内联 <style>');
+ok(!/<script[^>]+\bsrc\s*=/i.test(html), '禁止外链 <script src>');
+ok(!/<link[^>]+\bhref\s*=\s*["']https?:/i.test(html), '禁止外链样式/字体');
+ok(!/url\(\s*["']?https?:/i.test(html), '禁止 CSS 外链资源');
+ok(!/\b(?:TODO|FIXME)\b/.test(html), '源码不应遗留 TODO/FIXME');
+
+const scriptStart = html.indexOf('<script>') + '<script>'.length;
+const scriptEnd = html.lastIndexOf('</script>');
+const js = html.slice(scriptStart, scriptEnd);
+
+// 语法检查（与浏览器一致的经典脚本解析，不执行）
+try {
+  new vm.Script(js, { filename: 'index.html#script' });
+} catch (err) {
+  errors.push('内联脚本语法错误：' + err.message);
+}
+
+// 重复顶层函数声明检查（同名函数后者会覆盖前者，曾导致 Boss AI 被旧实现覆盖）
+const fnNames = [...js.matchAll(/^function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map((m) => m[1]);
+const seen = new Map();
+for (const name of fnNames) seen.set(name, (seen.get(name) || 0) + 1);
+const dup = [...seen.entries()].filter(([, n]) => n > 1).map(([k, n]) => `${k}×${n}`);
+ok(dup.length === 0, '存在重复顶层函数声明：' + dup.join(', '));
+
+// 关键机制/内容回归标记（对应专家审查的 11 项改动）
+const markers = [
+  ['32 关独立 Remix 地形', ['function remixLevel', 'layoutHash', 'SECRET_EXIT_LEVELS']],
+  ['8 套 Boss AI 与预警', ['BOSS_TAGS', 'function bossTelegraph', 'function executeBossAttack', 'rainCd', 'slamPending']],
+  ['技能击伤回报与元素克制', ['function elemInfo', 'function skillKillReward', 'function grantSkillCharge']],
+  ['四形态独立成长', ['formLv', 'formCharge', 'saveFormProgress', 'loadFormProgress', 'getFormLv']],
+  ['成长曲线与世界上限', ['ATK_UP_NEED', 'function atkLevelCap', 'Math.min(9, 4 + Math.floor']],
+  ['深化难度选项', ['bossCd', 'bossShots', 'checkpoint2', 'supply', 'hpMul']],
+  ['镜头前瞻/有限回退/第二检查点', ['look', 'checkpoint2']],
+  ['重玩内容 Boss Rush / NG+', ['function startBossRush', 'function startNgPlus', 'bossrush', 'ngplus', 'BOSS RUSH', '二周目']],
+  ['视听统一与三段长 BGM', ['BGM_TRACKS', '1.122', 'bgmTick']],
+  ['1-1 教学 / 触屏横屏 / 改键 / 按键大小', ['function updateTutorial', 'DEFAULT_KEYS', 'rebindAction', '--tsize', 'set-touchSize', 'touchSize', 'pointer: coarse']],
+  ['存档校验与导出', ['super-mario-classic-top', 'function saveChecksum', 'function sanitizeSaveEntry', 'version: 2', 'checksum']],
+  ['Boss Rush 最佳与成就定义', ['super-mario-classic-bossrush', 'bossrush', 'ngplus', 'ACHV_DEFS']],
+];
+for (const [label, list] of markers) {
+  for (const m of list) ok(html.includes(m), `缺少标记（${label}）：${m}`);
+}
+
+// 成就数量与定义一致性
+const achvBlock = js.slice(js.indexOf('const ACHV_DEFS = ['), js.indexOf('];', js.indexOf('const ACHV_DEFS = [')));
+const achvCount = [...achvBlock.matchAll(/\bid:\s*'[a-z0-9_]+'/g)].length;
+ok(achvCount >= 27, `成就定义数量异常：${achvCount}（应 ≥ 27）`);
+
+if (errors.length) {
+  console.error('SELF-CHECK FAILED');
+  for (const e of errors) console.error(' - ' + e);
+  process.exit(1);
+}
+console.log(`SELF-CHECK PASS · ${(html.length / 1024).toFixed(0)} KB · ${fnNames.length} functions · ${achvCount} achievements · 0 duplicate declarations · 0 external resources`);
