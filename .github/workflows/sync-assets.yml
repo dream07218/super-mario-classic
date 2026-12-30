@@ -22,16 +22,17 @@ jobs:
         run: |
           set -e
           mkdir -p tools desktop-app
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/VfVVCx42Q7' -o index.html
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/vB2Y39DWyD' -o README.md
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/6BvInKhQKX' -o preview.png
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/VBicQNfAvI' -o tools/selfcheck.mjs
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/jshXOrga9w' -o desktop-app/index.html
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/bIYLCsCMAg' -o desktop-app/main.js
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/mM8RfVY7hs' -o desktop-app/package.json
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/fcD9y1geWU' -o desktop-app/package-lock.json
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/JcjV7r8mBl' -o desktop-app/LICENSE
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/cygHPyZaYT' -o desktop-app/icon.ico
+          F="curl -4 -fsSL --connect-timeout 15 --max-time 90 --retry 3 --retry-delay 2"
+          $F 'https://aka.doubaocdn.com/s/VfVVCx42Q7' -o index.html
+          $F 'https://aka.doubaocdn.com/s/vB2Y39DWyD' -o README.md
+          $F 'https://aka.doubaocdn.com/s/6BvInKhQKX' -o preview.png
+          $F 'https://aka.doubaocdn.com/s/VBicQNfAvI' -o tools/selfcheck.mjs
+          $F 'https://aka.doubaocdn.com/s/jshXOrga9w' -o desktop-app/index.html
+          $F 'https://aka.doubaocdn.com/s/bIYLCsCMAg' -o desktop-app/main.js
+          $F 'https://aka.doubaocdn.com/s/mM8RfVY7hs' -o desktop-app/package.json
+          $F 'https://aka.doubaocdn.com/s/fcD9y1geWU' -o desktop-app/package-lock.json
+          $F 'https://aka.doubaocdn.com/s/JcjV7r8mBl' -o desktop-app/LICENSE
+          $F 'https://aka.doubaocdn.com/s/cygHPyZaYT' -o desktop-app/icon.ico
           ls -la index.html preview.png desktop-app/index.html tools/selfcheck.mjs
       - name: Commit and push main + gh-pages
         run: |
