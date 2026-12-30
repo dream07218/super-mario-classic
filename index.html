@@ -232,6 +232,9 @@
           <button data-dev="p-big" type="button">大马里奥</button>
           <button data-dev="p-fire" type="button">火焰形态</button>
           <button data-dev="p-ice" type="button">冰冻形态</button>
+          <button data-dev="p-thunder" type="button">雷电形态</button>
+          <button data-dev="p-boom" type="button">回旋镖形态</button>
+          <button data-dev="fire-max" type="button">火焰满级</button>
           <button data-dev="star" type="button">⭐ 无敌星</button>
           <button data-dev="clear-enemies" type="button">💥 清空敌人</button>
         </div>
@@ -257,7 +260,7 @@
   <div id="hintBar">
     <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
     <span><kbd>空格</kbd> / <kbd>↑</kbd> 跳跃</span>
-    <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 火球 / 冰球</span>
+    <span><kbd>Shift</kbd> / <kbd>X</kbd> 加速 · 发射攻击（火 / 冰 / 雷 / 镖）</span>
     <span><kbd>P</kbd> 暂停</span>
     <span><kbd>1</kbd>–<kbd>8</kbd> 选关</span>
     <span><kbd>M</kbd> 静音</span>
@@ -301,7 +304,7 @@ const DOOR_X = CASTLE_X + 40;               // 城堡门中心 x
 const GRAVITY = 0.55, MAX_FALL = 9;
 const WALK_MAX = 2.1, RUN_MAX = 3.6;
 const JUMP_V = -9.4;
-const SOLID = new Set(['#', 'B', '?', 'M', '*', 'L', 'S', 'H', 'p', 'I', 'V']);
+const SOLID = new Set(['#', 'B', '?', 'M', '*', 'L', 'S', 'H', 'p', 'I', 'V', 'E', 'K']);
 const STOMP_SCORES = [100, 200, 400, 800, 1600, 3200, 6400, 8000];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -498,6 +501,10 @@ Object.assign(TILD, EXTRA_TILD);
 const PAL_FIRE = Object.assign({}, PAL, { r: '#fcfcfc', b: '#bd4131', B: '#bd4131', a: '#bd4131' });
 /* 冰冻形态调色板：红→白、棕/橄榄→冰蓝 */
 const PAL_ICE = Object.assign({}, PAL, { r: '#fcfcfc', b: '#3cbcfc', B: '#3cbcfc', a: '#3cbcfc' });
+/* 雷电形态调色板：黄帽黄衫 + 电蓝背带裤 */
+const PAL_THUNDER = Object.assign({}, PAL, { r: '#fcd800', b: '#3cbcfc', B: '#3cbcfc', a: '#3cbcfc' });
+/* 回旋镖形态调色板：橙帽橙衫 + 草绿背带裤 */
+const PAL_BOOM = Object.assign({}, PAL, { r: '#fc9838', b: '#1b9d00', B: '#1b9d00', a: '#1b9d00' });
 /* 被冰冻敌人的调色板（→冰蓝） */
 const PAL_FROZEN = Object.assign({}, PAL, { o: '#3cbcfc', p: '#d8f4fc', g: '#3cbcfc', l: '#93e4fc', w: '#d8f4fc', s: '#7ce0fc', y: '#7ce0fc' });
 /* 沙漠 / 城堡瓦片调色板 */
@@ -559,9 +566,26 @@ SPR.bigFire.die = SPR.smallFire.die;
 SPR.smallIce = _mkMario(PAL_ICE, 'sm_', true);
 SPR.bigIce = _mkMario(PAL_ICE, 'big_', false);
 SPR.bigIce.die = SPR.smallIce.die;
+SPR.smallThunder = _mkMario(PAL_THUNDER, 'sm_', true);
+SPR.bigThunder = _mkMario(PAL_THUNDER, 'big_', false);
+SPR.bigThunder.die = SPR.smallThunder.die;
+SPR.smallBoom = _mkMario(PAL_BOOM, 'sm_', true);
+SPR.bigBoom = _mkMario(PAL_BOOM, 'big_', false);
+SPR.bigBoom.die = SPR.smallBoom.die;
+/* 回旋镖（8×8 两帧，绘制时旋转） */
+const BOOM_ART = [
+  'GG....GG', 'GGG..GGG', '.GG..GG.', '.GGGGGG.', '..GGGG..', '...GG...', '...GG...', '...ww...',
+];
+SPR.boom = [
+  _paint(BOOM_ART, { G: '#93dc00', w: '#fcfcfc' }, 8, 8),
+  _paint(BOOM_ART, { G: '#1b9d00', w: '#93dc00' }, 8, 8),
+];
 Object.assign(SPR, {
   iceFlower: [0, 1, 2, 3].map((i) => _paint(SPRD['flower' + i].slice(2), Object.assign({}, PAL, { r: '#3cbcfc', o: '#3cbcfc', B: '#0058f8', p: '#c8f0fc' }), 16, 16)),
   iceBall: [0, 1, 2, 3].map((i) => _paint(SPRD['fire' + i].slice(2), { r: '#0058f8', y: '#7ce0fc', w: '#ffffff' }, 8, 8)),
+  thunderFlower: [0, 1, 2, 3].map((i) => _paint(SPRD['flower' + i].slice(2), Object.assign({}, PAL, { r: '#fcd800', o: '#f8b800', B: '#6844fc', p: '#fcfcfc', s: '#fff8a0' }), 16, 16)),
+  thunderBall: [0, 1, 2, 3].map((i) => _paint(SPRD['fire' + i].slice(2), { r: '#3cbcfc', y: '#fcd800', w: '#ffffff' }, 8, 8)),
+  boomFlower: [0, 1, 2, 3].map((i) => _paint(SPRD['flower' + i].slice(2), Object.assign({}, PAL, { r: '#93dc00', o: '#005000', B: '#fcd800', p: '#e0ffb0', s: '#e0ffb0' }), 16, 16)),
   frozenGoomba: [_paint(SPRD.goomba1.slice(2), PAL_FROZEN, 16, 16), _paint(SPRD.goomba2.slice(2), PAL_FROZEN, 16, 16)],
   frozenKoopa: [_paint(SPRD.koopa1.slice(2), PAL_FROZEN, 16, 24), _paint(SPRD.koopa2.slice(2), PAL_FROZEN, 16, 24)],
   bullet: _spr('bullet'), bowser: _spr('bowser'), bfire: [_spr('bfire0'), _spr('bfire1')],
@@ -647,6 +671,9 @@ const TILE_WATER = {
 /* 炮台（原版 tiles cannon） / 冰冻花块（问号块冰蓝配色） */
 TILE_IMG.cannon = _til('cannon');
 TILE_IMG.iceBlock = ['chance1', 'chance2', 'chance3'].map((n) => _paint(TILD[n].slice(2), Object.assign({}, PAL, { o: '#1c7cfc', y: '#7ce0fc', d: '#0038a8', q: '#0038a8', k: '#001848' }), 16, 16));
+/* 雷电花块（紫电黄问号） / 回旋镖花块（青绿） */
+TILE_IMG.thunderBlock = ['chance1', 'chance2', 'chance3'].map((n) => _paint(TILD[n].slice(2), Object.assign({}, PAL, { o: '#6844fc', y: '#fcd800', k: '#281080' }), 16, 16));
+TILE_IMG.boomBlock = ['chance1', 'chance2', 'chance3'].map((n) => _paint(TILD[n].slice(2), Object.assign({}, PAL, { o: '#0c8c84', y: '#a4f0e0', k: '#004440' }), 16, 16));
 
 /* 按原版图块拼装图案（云 / 灌木 / 山 / 城堡） */
 function _compose(rows) {
@@ -786,7 +813,7 @@ function buildLevel1() {
 
   /* 第一段：开场教学区 */
   set(16, 9, '?');
-  set(20, 9, 'B'); set(21, 9, 'M'); set(22, 9, 'B'); set(23, 9, '?'); set(24, 9, 'B');
+  set(20, 9, 'B'); set(21, 9, 'M'); set(22, 9, 'B'); set(23, 9, 'E'); set(24, 9, 'B');
   set(22, 5, '?');
 
   /* 水管区 */
@@ -801,7 +828,7 @@ function buildLevel1() {
 
   /* 第三段：中段 */
   set(92, 9, 'B'); set(93, 9, '?'); set(94, 9, 'B');
-  set(102, 9, '?');
+  set(102, 9, 'K');
   set(97, 8, 'c'); set(98, 8, 'c'); set(99, 8, 'c');
   set(110, 9, 'M'); set(111, 9, 'B'); set(112, 9, 'B');
   set(110, 5, 'B'); set(111, 5, '?'); set(112, 5, 'B'); set(113, 5, 'B');
@@ -843,7 +870,7 @@ function buildLevel2() {
   set(67, 5, '?');
   stairs(76, 1, 4); stairs(81, -1, 4);
   row(9, 88, 91, 'B'); set(89, 8, 'c'); set(90, 8, 'c');
-  set(93, 9, '?');
+  set(93, 9, 'E');
 
   /* 第四段：高台隐藏 1UP */
   pipe(104, 2, true); pipe(112, 4, true);
@@ -854,7 +881,7 @@ function buildLevel2() {
 
   /* 第五段：终点前 */
   pipe(154, 3, true);
-  set(160, 9, 'B'); set(161, 9, '?'); set(162, 9, 'B');
+  set(160, 9, 'B'); set(161, 9, 'K'); set(162, 9, 'B');
   row(9, 166, 170, 'B'); set(167, 8, 'c'); set(168, 8, 'c'); set(169, 8, 'c');
   stairs(178, 1, 8);
 
@@ -898,7 +925,7 @@ function buildLevel3() {
 
   /* 第四段：中段 + 存档点 90 + 飞行龟巡逻 */
   pipe(72, 2, true);
-  set(76, 9, '?'); set(77, 9, 'B'); set(78, 9, 'L'); set(79, 9, 'B'); set(80, 9, 'M'); set(81, 9, 'B'); set(82, 9, '?');
+  set(76, 9, 'E'); set(77, 9, 'B'); set(78, 9, 'L'); set(79, 9, 'B'); set(80, 9, 'M'); set(81, 9, 'B'); set(82, 9, '?');
   row(9, 84, 90, 'B'); set(86, 8, 'c'); set(87, 8, 'c'); set(88, 8, 'c');
   stairs(96, 1, 4);
 
@@ -910,7 +937,7 @@ function buildLevel3() {
 
   /* 第六段 */
   pipe(139, 2, true);
-  set(142, 9, 'B'); set(143, 9, '?'); set(144, 9, 'B');
+  set(142, 9, 'B'); set(143, 9, 'K'); set(144, 9, 'B');
 
   /* 终点段 */
   pipe(160, 3, true);
@@ -967,7 +994,7 @@ function buildLevel4() {
   set(8, 9, 'B'); set(9, 9, '?'); set(10, 9, 'I'); set(11, 9, 'B'); set(12, 9, '?');
   set(10, 5, 'c'); set(11, 5, 'c');
   pipe(17, 2); pipe(24, 3, true);
-  set(28, 9, 'B'); set(29, 9, 'M'); set(30, 9, 'B'); set(31, 9, '?'); set(32, 9, 'B');
+  set(28, 9, 'B'); set(29, 9, 'M'); set(30, 9, 'B'); set(31, 9, 'E'); set(32, 9, 'B');
   /* 第一处深坑：弹簧 board 在高空砖台与金币 */
   row(6, 44, 47, 'c');
   /* 第二段：弹簧 + 高空 1UP */
@@ -979,7 +1006,7 @@ function buildLevel4() {
   /* 第三段：存档点 90 + 高台星星 */
   set(93, 9, 'B'); set(94, 9, '?'); set(95, 9, 'B');
   row(9, 97, 100, 'H'); row(5, 99, 100, 'B'); set(99, 5, '*');
-  set(104, 9, '?'); set(105, 9, 'B'); set(106, 9, 'M'); set(107, 9, 'B');
+  set(104, 9, 'K'); set(105, 9, 'B'); set(106, 9, 'M'); set(107, 9, 'B');
   pipe(112, 3, true);
   stairs(122, 1, 4);
   set(131, 11, 'c'); set(132, 11, 'c');
@@ -1030,7 +1057,7 @@ function buildLevel5() {
   set(7, 9, '?'); set(8, 9, 'B'); set(9, 9, 'M'); set(10, 9, 'B'); set(11, 9, 'I');
   set(9, 5, 'c'); set(10, 5, 'c');
   pipe(15, 2, true);
-  set(19, 9, 'B'); set(20, 9, '?'); set(21, 9, 'B');
+  set(19, 9, 'B'); set(20, 9, 'E'); set(21, 9, 'B');
   /* 第一段：弹簧 + 熔岩上空的砖桥 */
   row(5, 30, 34, 'B'); set(32, 5, '?');
   pipe(40, 3);
@@ -1048,7 +1075,7 @@ function buildLevel5() {
   pipe(112, 3, true);
   set(117, 8, 'H');
   set(120, 9, '?'); set(121, 9, 'B'); set(122, 9, 'M');
-  set(131, 9, 'B'); set(132, 9, '?'); set(133, 9, 'B');
+  set(131, 9, 'B'); set(132, 9, 'K'); set(133, 9, 'B');
   stairs(136, 1, 4);
   /* 第四段：终点前 */
   set(150, 9, 'B'); set(151, 9, '?'); set(152, 9, 'B');
@@ -1086,7 +1113,7 @@ function buildLevel6() {
   ground(0, 14); ground(22, 34); ground(44, 58); ground(67, 84); ground(88, 122);
   ground(130, 142); ground(152, 166); ground(176, 212);
 
-  set(5, 9, '?'); set(6, 9, 'B'); set(7, 9, 'M'); set(8, 9, 'B'); set(9, 9, '?');
+  set(5, 9, 'E'); set(6, 9, 'B'); set(7, 9, 'M'); set(8, 9, 'B'); set(9, 9, '?');
   set(17, 8, 'c'); set(18, 8, 'c'); set(19, 8, 'c');
   set(25, 9, 'B'); set(26, 9, '?'); set(27, 9, 'B'); set(28, 9, 'B');
   /* 第一道气流：高空石台 */
@@ -1101,7 +1128,7 @@ function buildLevel6() {
   /* 存档点 90 + 上升气流柱里的星星 */
   set(93, 9, 'B'); set(94, 9, '?'); set(95, 9, 'B'); set(96, 9, 'M'); set(97, 9, 'B');
   row(4, 106, 108, 'B'); set(107, 4, '*');
-  set(114, 9, '?'); set(115, 9, 'B'); set(116, 9, 'B');
+  set(114, 9, 'K'); set(115, 9, 'B'); set(116, 9, 'B');
   /* 第二道气流：高空石台 */
   row(10, 144, 145, 'H'); row(8, 148, 149, 'H');
   set(133, 9, 'B'); set(134, 9, '?'); set(135, 9, 'B');
@@ -1157,7 +1184,7 @@ function buildLevel7() {
     { x0: 118, x1: 123, y: 13 },
     { x0: 142, x1: 147, y: 13 },
   ];
-  set(6, 9, 'B'); set(7, 9, 'M'); set(8, 9, 'B'); set(9, 9, '?'); set(10, 9, 'B');
+  set(6, 9, 'B'); set(7, 9, 'M'); set(8, 9, 'B'); set(9, 9, 'K'); set(10, 9, 'B');
   stairs(22, 1, 3);
   /* 第一段 */
   set(34, 8, 'H');
@@ -1173,7 +1200,7 @@ function buildLevel7() {
   set(110, 8, 'H');
   /* 第四段 */
   stairs(126, 1, 4); set(132, 8, 'H');
-  set(136, 9, 'B'); set(137, 9, '?'); set(138, 9, 'B');
+  set(136, 9, 'B'); set(137, 9, 'E'); set(138, 9, 'B');
   /* 第五段 + 城堡竞技场 */
   stairs(150, 1, 4);
   set(162, 8, 'H');
@@ -1216,7 +1243,7 @@ function buildLevel8() {
 
   /* 第二段：海沟与珊瑚桥 */
   row(9, 41, 43, 'c');
-  set(48, 6, 'B'); set(49, 6, '?'); set(50, 6, 'B'); set(51, 6, '?'); set(52, 6, 'B');
+  set(48, 6, 'B'); set(49, 6, '?'); set(50, 6, 'B'); set(51, 6, 'E'); set(52, 6, 'B');
   set(50, 2, 'I');
   row(3, 54, 58, 'B'); row(2, 55, 57, 'c');
   for (let y = 4; y <= 12; y++) set(62, y, 'H');
@@ -1243,7 +1270,7 @@ function buildLevel8() {
   for (let y = 0; y <= 7; y++) set(152, y, 'H');
   for (let y = 6; y <= 10; y++) set(156, y, 'c');
   pipe(160, 2); pipe(164, 3);
-  set(168, 8, '?'); set(169, 8, 'B'); set(170, 8, 'I');
+  set(168, 8, 'K'); set(169, 8, 'B'); set(170, 8, 'I');
 
   /* 第五段：终点前 */
   stairs(184, 1, 4);
@@ -1359,6 +1386,8 @@ const sfx = {
   },
   spring() { tone(200, 0.18, { slide: 780, vol: 0.14, type: 'triangle' }); },
   freeze() { tone(1200, 0.1, { slide: 500, vol: 0.1, type: 'triangle' }); },
+  thunder() { tone(1400, 0.06, { slide: 300, vol: 0.1 }); tone(900, 0.09, { slide: 200, vol: 0.09, delay: 0.04 }); noiseBurst(0.06, 0.06); },
+  boom() { tone(520, 0.12, { slide: 240, vol: 0.11, type: 'triangle' }); tone(780, 0.08, { slide: 420, vol: 0.07, delay: 0.05 }); },
   bossHit() { tone(220, 0.14, { slide: 80, vol: 0.17 }); noiseBurst(0.09, 0.13); },
 };
 const NOTE = {
@@ -1477,7 +1506,10 @@ const ACHV_DEFS = [
   { id: 'first_clear', icon: '🏁', name: '初来乍到', desc: '通关任意一关' },
   { id: 'w1', icon: '🍄', name: '世界 1 制霸', desc: '通关 1-3 云端赛道' },
   { id: 'fire', icon: '🔥', name: '火力全开', desc: '获得火焰花' },
+  { id: 'fire3', icon: '☄️', name: '烈焰风暴', desc: '把火焰形态升级到 Lv.3' },
   { id: 'ice', icon: '❄️', name: '冰封千里', desc: '获得冰冻花' },
+  { id: 'thunder', icon: '⚡', name: '雷霆万钧', desc: '获得雷电花' },
+  { id: 'boom', icon: '🪃', name: '回旋大师', desc: '获得回旋镖花' },
   { id: 'star', icon: '⭐', name: '超级巨星', desc: '吃到无敌星' },
   { id: 'stomp10', icon: '👟', name: '踩踏达人', desc: '累计踩扁 10 个敌人' },
   { id: 'stomp50', icon: '🥾', name: '踩踏大师', desc: '累计踩扁 50 个敌人' },
@@ -1577,7 +1609,7 @@ function makePlayer(startX) {
     x: startX, y: GROUND_Y - 16, w: 12, h: 16, vx: 0, vy: 0, prevY: GROUND_Y - 16,
     onGround: true, facing: 1, power: 'small', invuln: 0, transform: 0,
     jumping: false, coyote: 0, skidding: false, walkTime: 0, hidden: false,
-    star: 0, ride: null,
+    star: 0, ride: null, fireLv: 1,
   };
 }
 const isBig = (p) => p.power !== 'small';
@@ -1592,6 +1624,7 @@ function saveBest() {
 function resetLevel(fromCheckpoint, keepPower = false) {
   const lv = buildLevel(levelIndex);
   const carry = keepPower && player && player.power !== 'small' ? player.power : 'small';
+  const carryFireLv = carry === 'fire' ? clamp(player.fireLv || 1, 1, 3) : 1;
   levelMeta = lv;
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms;
   if (lv.boss) enemies = enemies.concat([makeBowser(lv.boss)]);
@@ -1611,6 +1644,7 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
   if (carry !== 'small') { player.power = carry; player.h = 28; player.y = GROUND_Y - 28; }
+  if (carry === 'fire') player.fireLv = carryFireLv;
   camera.x = clamp(startPx - 96, 0, MAX_CAM_X);
   timeLeft = Math.round((lv.time || 400) * DIFF[settings.difficulty].timeMul); timeBonus = 0; combo = 0;
   paused = false; mode = 'play';
@@ -1698,6 +1732,14 @@ function bumpBlock(tx, ty) {
     grid[ty][tx] = 'S';
     bumps.set(tx + ',' + ty, 0);
     spawnPowerup(tx, ty, 'iceflower');
+  } else if (ch === 'E') {
+    grid[ty][tx] = 'S';
+    bumps.set(tx + ',' + ty, 0);
+    spawnPowerup(tx, ty, 'thunderflower');
+  } else if (ch === 'K') {
+    grid[ty][tx] = 'S';
+    bumps.set(tx + ',' + ty, 0);
+    spawnPowerup(tx, ty, 'boomflower');
   } else if (ch === '*' || ch === 'L') {
     grid[ty][tx] = 'S';
     bumps.set(tx + ',' + ty, 0);
@@ -1800,11 +1842,44 @@ function applyPower(kind) {
   } else if (kind === 'iceflower' || kind === 'ice') {
     if (p.power === 'small') { p.power = 'ice'; p.h = 28; p.y = feet - 28; }
     else p.power = 'ice';
+    p.fireLv = 1;
     p.transform = 24;
     unlockAchv('ice');
+  } else if (kind === 'thunderflower' || kind === 'thunder') {
+    if (p.power === 'small') { p.power = 'thunder'; p.h = 28; p.y = feet - 28; }
+    else p.power = 'thunder';
+    p.fireLv = 1;
+    p.transform = 24;
+    unlockAchv('thunder');
+    showToast('⚡ 雷电形态：发射穿透闪电，可连锁电击附近敌人');
+  } else if (kind === 'boomflower' || kind === 'boom') {
+    if (p.power === 'small') { p.power = 'boom'; p.h = 28; p.y = feet - 28; }
+    else p.power = 'boom';
+    p.fireLv = 1;
+    p.transform = 24;
+    unlockAchv('boom');
+    showToast('🪃 回旋镖形态：回旋镖飞出后会折返，可反复命中');
   } else {
+    /* 火焰花：已经是火焰形态时改为升级火焰等级（Lv.1 → Lv.2 → Lv.3） */
+    if (p.power === 'fire') {
+      const lv = clamp(p.fireLv || 1, 1, 3);
+      if (lv < 3) {
+        p.fireLv = lv + 1;
+        p.transform = 24;
+        addPopup(p.x + p.w / 2, p.y - 10, 'FIRE LV' + p.fireLv);
+        showToast(p.fireLv === 2 ? '🔥 火焰升级 Lv.2：大火球可穿透 2 个敌人，同屏 3 发' : '🔥 火焰升级 Lv.3：三向烈焰 + 穿透 + 溅射，同屏 5 发');
+        if (p.fireLv >= 3) unlockAchv('fire3');
+        addScore(2000, p.x + p.w / 2, p.y - 14);
+        sfx.powerup();
+        return;
+      }
+      addScore(1000, p.x + p.w / 2, p.y - 4);
+      sfx.powerup();
+      return;
+    }
     if (p.power === 'small') { p.power = 'fire'; p.h = 28; p.y = feet - 28; }
     else p.power = 'fire';
+    p.fireLv = 1;
     p.transform = 24;
     unlockAchv('fire');
   }
@@ -1855,7 +1930,7 @@ function updateItem(it) {
     if (it.y > VIEW_H + 32) { it.dead = true; return; }
   }
   if (mode === 'play' && aabb(player.x, player.y, player.w, player.h, it.x + 2, it.y + 2, it.w - 4, it.h - 4)) {
-    if (it.type === 'mush' || it.type === 'flower' || it.type === 'iceflower') applyPower(it.type);
+    if (it.type === 'mush' || it.type === 'flower' || it.type === 'iceflower' || it.type === 'thunderflower' || it.type === 'boomflower') applyPower(it.type);
     else if (it.type === 'oneup') {
       lives += 1;
       addPopup(player.x + player.w / 2, player.y - 6, '1UP');
@@ -1871,95 +1946,189 @@ function updateItem(it) {
   }
 }
 
-/* ---------- 火球 ---------- */
+/* ---------- 攻击弹体：火球 / 冰球 / 闪电 / 回旋镖 ---------- */
+const FIRE_MAX = [0, 2, 3, 6];   /* 火焰 Lv.1 / Lv.2 / Lv.3 同屏火球上限（Lv.3 每次三连发） */
+function mkProj(kind, cx, cy, vx, vy, r, extra) {
+  const rad = r || 4;
+  return Object.assign({
+    kind, x: cx - rad, y: cy - rad, w: rad * 2, h: rad * 2, vx, vy, r: rad,
+    t: 0, dead: false, lv: 1, pierce: 0, splash: 0, hits: [], ttl: 220, spin: 0,
+  }, extra || {});
+}
 function shootFireball() {
-  if (mode !== 'play' || (player.power !== 'fire' && player.power !== 'ice')) return;
-  if (!cheat('infFire')) {
-    let count = 0;
-    for (const f of fireballs) if (!f.dead) count++;
-    if (count >= 2) return;
-  }
+  if (mode !== 'play') return;
   const p = player;
-  fireballs.push({
-    x: p.facing > 0 ? p.x + p.w - 2 : p.x - 6,
-    y: p.y + (isBig(p) ? 9 : 4),
-    w: 8, h: 8, vx: 4.2 * p.facing, vy: 2, t: 0, dead: false,
-    kind: p.power === 'ice' ? 'ice' : 'fire',
-  });
-  sfx.fire();
+  const kind = p.power;
+  if (kind !== 'fire' && kind !== 'ice' && kind !== 'thunder' && kind !== 'boom') return;
+  let alive = 0;
+  for (const f of fireballs) if (!f.dead) alive++;
+  const lv = clamp(p.fireLv || 1, 1, 3);
+  const cap = kind === 'fire' ? FIRE_MAX[lv] : kind === 'boom' ? 1 : 2;
+  if (!cheat('infFire') && alive >= cap) return;
+  const cy = p.y + (isBig(p) ? 13 : 8);
+  const cx = p.facing > 0 ? p.x + p.w + 4 : p.x - 4;
+  if (kind === 'fire') {
+    if (lv >= 3) {
+      /* Lv.3 烈焰风暴：上斜 / 平射 / 下斜三连发，每颗可穿透 3 个敌人并溅射 */
+      for (const vy of [-2.6, 1.6, 4.6]) fireballs.push(mkProj('fire', cx, cy, 5.0 * p.facing, vy, 6, { lv, pierce: 3, splash: 36 }));
+    } else if (lv === 2) {
+      /* Lv.2 大火球：更大更快，可穿透 2 个敌人 */
+      fireballs.push(mkProj('fire', cx, cy, 4.6 * p.facing, 2, 5, { lv, pierce: 1 }));
+    } else {
+      fireballs.push(mkProj('fire', cx, cy, 4.2 * p.facing, 2, 4, { lv }));
+    }
+    sfx.fire();
+  } else if (kind === 'ice') {
+    fireballs.push(mkProj('ice', cx, cy, 4.2 * p.facing, 2, 4));
+    sfx.fire();
+  } else if (kind === 'thunder') {
+    fireballs.push(mkProj('thunder', cx, cy, 6.2 * p.facing, 0, 4, { pierce: 3, ttl: 120 }));
+    sfx.thunder();
+  } else {
+    fireballs.push(mkProj('boom', cx, cy, 4.6 * p.facing, 0, 4, { pierce: -1, ttl: 180 }));
+    sfx.boom();
+  }
 }
 function explodeFireball(f) {
+  if (f.dead) return;
   f.dead = true;
-  const cols = f.kind === 'ice' ? ['#d8f8ff', '#7ce0fc'] : ['#fcd800', '#f86018'];
-  for (let i = 0; i < 4; i++) {
-    const a = (Math.PI * 2 * i) / 4 + 0.4;
-    particles.push({ x: f.x + 4, y: f.y + 4, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 1, t: 0, life: 18, c: cols[i % 2] });
+  const cols = f.kind === 'ice' ? ['#d8f8ff', '#7ce0fc'] : f.kind === 'thunder' ? ['#fcfcfc', '#fcd800'] : f.kind === 'boom' ? ['#93dc00', '#fcfcfc'] : ['#fcd800', '#f86018'];
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  const n = f.kind === 'fire' && f.lv >= 2 ? 6 : 4;
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + 0.4;
+    particles.push({ x: cx, y: cy, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8 - 1, t: 0, life: 18, c: cols[i % 2] });
+  }
+}
+/* 闪电连锁：命中后电击 72px 内最近的另一名敌人 */
+function thunderChain(f, ex) {
+  const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
+  let best = null, bd = 72;
+  for (const e of enemies) {
+    if (e === ex || e.dead || !e.active) continue;
+    if (e.type === 'bowser' || e.type === 'piranha') continue;
+    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
+    const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+    if (d < bd) { bd = d; best = e; }
+  }
+  if (!best) return;
+  const bx = best.x + best.w / 2, by = best.y + best.h / 2;
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    particles.push({ x: cx + (bx - cx) * t + (Math.random() - 0.5) * 3, y: cy + (by - cy) * t + (Math.random() - 0.5) * 3, vx: 0, vy: -0.2, t: 0, life: 10, c: i % 2 ? '#fcfcfc' : '#fcd800' });
+  }
+  defeatEnemy(best, f.vx >= 0 ? 1 : -1, best.state === 'frozen' ? 200 : 100);
+  sfx.thunder();
+}
+/* 烈焰溅射（火焰 Lv.3）：命中点周围 36px 内的敌人一起掀翻 */
+function fireSplash(f, ex) {
+  const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+  const rad = f.splash || 36;
+  for (const e of enemies) {
+    if (e === ex || e.dead || !e.active) continue;
+    if (e.type === 'bowser' || e.type === 'piranha') continue;
+    if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'frozen') continue;
+    if (Math.abs(e.x + e.w / 2 - cx) <= rad && Math.abs(e.y + e.h / 2 - cy) <= rad) defeatEnemy(e, f.vx >= 0 ? 1 : -1, 100);
+  }
+}
+/* 回旋镖：前飞 30 帧后折返追向玩家，途中可反复命中不同敌人 */
+function updateBoomerang(f) {
+  f.spin = (f.spin || 0) + 0.42;
+  const p = player;
+  if (f.t < 30) {
+    f.x += f.vx;
+  } else {
+    const tx = p.x + p.w / 2 - f.w / 2, ty = p.y + p.h / 2 - f.h / 2;
+    const dx = tx - f.x, dy = ty - f.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const sp = Math.min(5.4, 2.2 + (f.t - 30) * 0.07);
+    f.x += dx / d * sp; f.y += dy / d * sp;
+    if (d < 12) { f.dead = true; return; }
   }
 }
 function updateFireball(f) {
   f.t++;
-  if (f.t > 220 || f.x + f.w < camera.x - 16 || f.x > camera.x + VIEW_W + 16) { f.dead = true; return; }
-  f.x += f.vx;
-  const midY = Math.floor((f.y + 4) / TILE);
-  if (f.vx > 0) {
-    if (solidAt(Math.floor((f.x + f.w) / TILE), midY)) { explodeFireball(f); return; }
-  } else if (solidAt(Math.floor(f.x / TILE), midY)) { explodeFireball(f); return; }
-  f.vy = Math.min(f.vy + 0.35, 5);
-  f.y += f.vy;
-  if (f.vy > 0) {
-    if (solidAt(Math.floor((f.x + 4) / TILE), Math.floor((f.y + f.h) / TILE))) {
-      f.y = Math.floor((f.y + f.h) / TILE) * TILE - f.h;
-      f.vy = -3.2;
+  if (f.t > (f.ttl || 220) || f.x + f.w < camera.x - 24 || f.x > camera.x + VIEW_W + 24) { f.dead = true; return; }
+  if (f.kind === 'boom') {
+    updateBoomerang(f);
+    if (f.dead) return;
+  } else if (f.kind === 'thunder') {
+    f.x += f.vx;
+    const my = Math.floor((f.y + f.h / 2) / TILE);
+    if (f.vx > 0) {
+      if (solidAt(Math.floor((f.x + f.w) / TILE), my)) { explodeFireball(f); return; }
+    } else if (solidAt(Math.floor(f.x / TILE), my)) { explodeFireball(f); return; }
+    if (gameTime % 3 === 0) particles.push({ x: f.x + f.w / 2, y: f.y + f.h / 2, vx: -f.vx * 0.15, vy: (Math.random() - 0.5) * 1.2, t: 0, life: 8, c: Math.random() < 0.5 ? '#fcd800' : '#fcfcfc' });
+  } else {
+    f.x += f.vx;
+    const midY = Math.floor((f.y + f.h / 2) / TILE);
+    if (f.vx > 0) {
+      if (solidAt(Math.floor((f.x + f.w) / TILE), midY)) { explodeFireball(f); return; }
+    } else if (solidAt(Math.floor(f.x / TILE), midY)) { explodeFireball(f); return; }
+    f.vy = Math.min(f.vy + 0.35, 5);
+    f.y += f.vy;
+    if (f.vy > 0) {
+      if (solidAt(Math.floor((f.x + f.w / 2) / TILE), Math.floor((f.y + f.h) / TILE))) {
+        f.y = Math.floor((f.y + f.h) / TILE) * TILE - f.h;
+        f.vy = f.kind === 'fire' && f.lv >= 2 ? -3.8 : -3.2;
+      }
+    } else if (solidAt(Math.floor((f.x + f.w / 2) / TILE), Math.floor(f.y / TILE))) {
+      explodeFireball(f); return;
     }
-  } else if (solidAt(Math.floor((f.x + 4) / TILE), Math.floor(f.y / TILE))) {
-    explodeFireball(f); return;
   }
   for (const e of enemies) {
     if (e.dead || !e.active) continue;
+    if (f.hits.indexOf(e) !== -1) continue;
     if (e.type === 'bowser') {
       if (e.state === 'boss' && aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 8)) {
+        const dmg = f.kind === 'fire' && f.lv >= 3 ? 2 : 1;
         damageBowser(e);
-        explodeFireball(f);
-        addScore(100, f.x + 4, f.y - 6);
-        return;
+        if (dmg > 1 && e.state === 'boss') damageBowser(e);
+        addScore(100, e.x + e.w / 2, e.y - 6);
+        if (f.kind === 'boom') f.hits.push(e); else { explodeFireball(f); return; }
       }
       continue;
     }
     if (e.state === 'frozen') {
-      if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
-        defeatEnemy(e, e.flipDir || 1, 200);
-        explodeFireball(f);
-        return;
-      }
+      if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
+      f.hits.push(e);
+      defeatEnemy(e, f.vx >= 0 ? 1 : -1, 200);
+      if (f.kind !== 'boom') { if (f.pierce > 0) { f.pierce--; continue; } explodeFireball(f); return; }
       continue;
     }
-    if (piranhaExposed(e)) {
-      if (aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 4)) {
-        const dir = f.vx > 0 ? 1 : -1;
-        addScore(200, e.x + e.w / 2, e.y - 4);
-        e.state = 'flip'; e.vy = -5; e.vx = dir * 0.8;
-        explodeFireball(f);
-        return;
-      }
+    if (e.type === 'piranha') {
+      if (!piranhaExposed(e)) continue;
+      if (!aabb(f.x, f.y, f.w, f.h, e.x + 2, e.y + 4, e.w - 4, e.h - 4)) continue;
+      f.hits.push(e);
+      const dir = f.vx >= 0 ? 1 : -1;
+      addScore(200, e.x + e.w / 2, e.y - 4);
+      e.state = 'flip'; e.vy = -5; e.vx = dir * 0.8;
+      if (f.kind === 'thunder') thunderChain(f, e);
+      if (f.splash > 0) fireSplash(f, e);
+      if (f.kind !== 'boom') { if (f.pierce > 0) { f.pierce--; continue; } explodeFireball(f); return; }
       continue;
     }
     if (e.state !== 'walk' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'fly' && e.state !== 'swim') continue;
-    if (aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) {
-      if (f.kind === 'ice' && (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') && (e.state === 'walk' || e.state === 'fly')) {
-        e.state = 'frozen'; e.timer = 300; e.vx = 0;
-        addScore(100, e.x + e.w / 2, e.y - 4);
-        sfx.freeze();
-        explodeFireball(f);
-        return;
-      }
-      const dir = f.vx > 0 ? 1 : -1;
-      const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
-      if (e.type === 'hammer') unlockAchv('hammer');
-      addScore(pts, e.x + e.w / 2, e.y - 4);
-      e.state = 'flip'; e.vy = -5.5; e.vx = dir * 0.8;
-      sfx.kick();
-      explodeFireball(f);
-      return;
+    if (!aabb(f.x, f.y, f.w, f.h, e.x, e.y, e.w, e.h)) continue;
+    f.hits.push(e);
+    if (f.kind === 'ice' && (e.type === 'goomba' || e.type === 'koopa' || e.type === 'para' || e.type === 'flykoopa') && (e.state === 'walk' || e.state === 'fly')) {
+      e.state = 'frozen'; e.timer = 300; e.vx = 0;
+      addScore(100, e.x + e.w / 2, e.y - 4);
+      sfx.freeze();
+      if (f.pierce > 0) { f.pierce--; continue; }
+      explodeFireball(f); return;
+    }
+    const dir = f.vx >= 0 ? 1 : -1;
+    const pts = e.type === 'hammer' ? 1000 : e.type === 'bullet' || e.type === 'squid' ? 200 : 100;
+    if (e.type === 'hammer') unlockAchv('hammer');
+    addScore(pts, e.x + e.w / 2, e.y - 4);
+    e.state = 'flip'; e.vy = -5.5; e.vx = dir * 0.8;
+    sfx.kick();
+    if (f.kind === 'thunder') thunderChain(f, e);
+    if (f.splash > 0) fireSplash(f, e);
+    if (f.kind !== 'boom') {
+      if (f.pierce > 0) { f.pierce--; continue; }
+      explodeFireball(f); return;
     }
   }
 }
@@ -1972,7 +2141,7 @@ function hurtPlayer() {
   runStats.damaged = true;
   if (p.power === 'small') { killPlayer(); return; }
   const feet = p.y + p.h;
-  p.power = 'small'; p.h = 16; p.y = feet - 16;
+  p.power = 'small'; p.h = 16; p.y = feet - 16; p.fireLv = 1;
   p.invuln = 120; p.transform = 20;
   sfx.shrink();
 }
@@ -2679,7 +2848,7 @@ function step() {
 
   if (input.runEdge || gp.runEdge) {
     input.runEdge = false; gp.runEdge = false;
-    if (p.power === 'fire' || p.power === 'ice') shootFireball();
+    if (p.power === 'fire' || p.power === 'ice' || p.power === 'thunder' || p.power === 'boom') shootFireball();
   }
   if (p.onGround) combo = 0;
 }
@@ -2864,6 +3033,8 @@ function drawTiles(g, camX) {
         case 'B': g.drawImage(TT ? TT.bricks : TILE_IMG.bricks, sx, sy); break;
         case '?': case 'M': case '*': g.drawImage(TILE_IMG.chance[qf], sx, sy); break;
         case 'I': g.drawImage(TILE_IMG.iceBlock[qf], sx, sy); break;
+        case 'E': g.drawImage(TILE_IMG.thunderBlock[qf], sx, sy); break;
+        case 'K': g.drawImage(TILE_IMG.boomBlock[qf], sx, sy); break;
         case 'L': g.drawImage(TILE_IMG.oneup[qf], sx, sy); break;
         case 'S': case 'H': g.drawImage(TT ? TT.hard : TILE_IMG.hard, sx, sy); break;
         case 'p': drawPipeTile(g, tx, ty, sx, sy); break;
@@ -3013,11 +3184,12 @@ function drawPlayer(g, camX) {
     return;
   }
   if (p.invuln > 0 && Math.floor(p.invuln / 3) % 2 === 0) return;
-  let set = p.power === 'small' ? SPR.small : (p.power === 'fire' ? SPR.bigFire : (p.power === 'ice' ? SPR.bigIce : SPR.big));
+  const SPR_SETS = { small: SPR.small, big: SPR.big, fire: SPR.bigFire, ice: SPR.bigIce, thunder: SPR.bigThunder, boom: SPR.bigBoom };
+  let set = SPR_SETS[p.power] || SPR.big;
   if (p.star > 0) {
     const ph = Math.floor(gameTime / 3) % 4;
     if (p.power === 'small') set = [SPR.small, SPR.smallFire, SPR.smallIce, SPR.small][ph];
-    else set = [SPR.big, SPR.bigFire, SPR.bigIce, SPR.big][ph];
+    else set = [SPR.big, SPR.bigFire, SPR.bigIce, SPR.bigThunder][ph];
   }
   let img;
   if (!p.onGround) img = set.jump;
@@ -3027,7 +3199,17 @@ function drawPlayer(g, camX) {
     img = idx === 0 ? set.walk1 : idx === 1 ? set.walk2 : set.walk3;
   } else img = set.idle;
   if (p.transform > 0 && p.power !== 'small' && Math.floor(p.transform / 2) % 2 === 0) {
-    img = (p.power === 'fire' || p.power === 'ice' ? SPR.big : SPR.bigFire).idle;
+    img = (p.power === 'small' || p.power === 'big' ? SPR.bigFire : SPR.big).idle;
+  }
+  /* 火焰 Lv.2 / Lv.3 光环：脚下与身周闪烁火星 */
+  if (p.power === 'fire' && (p.fireLv || 1) >= 2) {
+    const lv = p.fireLv || 1;
+    const fx = Math.round(p.x + p.w / 2 - camX), fy = Math.round(p.y + p.h / 2);
+    const rad = lv >= 3 ? 12 : 10;
+    for (let i = 0; i < (lv >= 3 ? 3 : 2); i++) {
+      const a = gameTime * 0.16 + i * 2.1;
+      px(g, Math.round(fx + Math.cos(a) * rad), Math.round(fy + Math.sin(a) * rad), 2, 2, i % 2 ? (lv >= 3 ? '#fcfcfc' : '#fcd800') : '#f86018');
+    }
   }
   const sh = img.height;
   const sx = Math.round(p.x - 2 - camX);
@@ -3146,12 +3328,31 @@ function drawItem(g, it, camX) {
     g.save(); g.translate(sx + 8, sy + 8); g.rotate(Math.sin(gameTime * 0.12) * 0.2);
     g.drawImage(SPR.star, -8, -8); g.restore();
   } else if (it.type === 'iceflower') g.drawImage(SPR.iceFlower[Math.floor(gameTime / 6) % 4], sx, sy);
+  else if (it.type === 'thunderflower') g.drawImage(SPR.thunderFlower[Math.floor(gameTime / 6) % 4], sx, sy);
+  else if (it.type === 'boomflower') g.drawImage(SPR.boomFlower[Math.floor(gameTime / 6) % 4], sx, sy);
   else g.drawImage(SPR.flower[Math.floor(gameTime / 6) % 4], sx, sy);
 }
 function drawFireball(g, f, camX) {
-  const sx = Math.round(f.x - camX), sy = Math.round(f.y);
   const fr = Math.floor(gameTime / 3) % 4;
-  g.drawImage(f.kind === 'ice' ? SPR.iceBall[fr] : SPR.fire[fr], sx, sy);
+  const fx = Math.round(f.x - camX), fy = Math.round(f.y);
+  if (f.kind === 'boom') {
+    g.save();
+    g.translate(fx + f.w / 2, fy + f.h / 2);
+    g.rotate(f.spin || 0);
+    g.drawImage(SPR.boom[Math.floor(gameTime / 4) % 2], -4, -4);
+    g.restore();
+    return;
+  }
+  const img = f.kind === 'ice' ? SPR.iceBall[fr] : f.kind === 'thunder' ? SPR.thunderBall[fr] : SPR.fire[fr];
+  if (f.w === 8 && f.h === 8) g.drawImage(img, fx, fy);
+  else g.drawImage(img, fx, fy, f.w, f.h);
+  if (f.kind === 'fire' && f.lv >= 2) {
+    /* 升级火球：外圈火花 */
+    for (let i = 0; i < 2; i++) {
+      const a = gameTime * 0.3 + i * 3.1;
+      px(g, Math.round(fx + f.w / 2 + Math.cos(a) * (f.w / 2 + 2)), Math.round(fy + f.h / 2 + Math.sin(a) * (f.h / 2 + 2)), 2, 2, f.lv >= 3 ? '#fcfcfc' : '#fcd800');
+    }
+  }
 }
 function drawParticles(g, camX) {
   for (const pt of particles) {
@@ -3189,8 +3390,15 @@ function drawHUD(g) {
   drawText(g, LEVEL_LIST[levelIndex].world, 152, 16, '#ffffff', null);
   drawText(g, 'TIME', 200, 8, '#ffffff', null);
   drawText(g, pad(Math.ceil(timeLeft), 3), 208, 16, timeLeft < 100 ? '#fcd800' : '#ffffff', null);
-  if (player && player.power === 'ice') drawText(g, 'ICE', 24, 24, '#7ce0fc', '#000000');
-  if (player && player.star > 0) drawText(g, 'STAR', 24, player.power === 'ice' ? 32 : 24, Math.floor(gameTime / 5) % 2 ? '#fcd800' : '#ffffff', '#000000');
+  const PWR_TAGS = {
+    fire: (p) => ({ t: 'FIRE' + (p.fireLv || 1), c: (p.fireLv || 1) >= 3 ? '#fc9838' : '#fcd800' }),
+    ice: () => ({ t: 'ICE', c: '#7ce0fc' }),
+    thunder: () => ({ t: 'BOLT', c: '#fcd800' }),
+    boom: () => ({ t: 'BOOM', c: '#93dc00' }),
+  };
+  const tag = player && PWR_TAGS[player.power] ? PWR_TAGS[player.power](player) : null;
+  if (tag) drawText(g, tag.t, 24, 24, tag.c, '#000000');
+  if (player && player.star > 0) drawText(g, 'STAR', 24, tag ? 32 : 24, Math.floor(gameTime / 5) % 2 ? '#fcd800' : '#ffffff', '#000000');
   if (dev.on) drawText(g, 'DEV', 4, VIEW_H - 10, Math.floor(gameTime / 20) % 2 ? '#fcd800' : '#ff5a5a', '#000000');
 }
 
@@ -3529,15 +3737,26 @@ function devSetPower(kind) {
   const p = player;
   const feet = p.y + p.h;
   p.power = kind;
+  p.fireLv = 1;
   p.h = kind === 'small' ? 16 : 28;
   p.y = feet - p.h;
   p.transform = 16;
-  showToast(kind === 'small' ? '🍄 小马里奥' : kind === 'big' ? '🍄 大马里奥' : kind === 'fire' ? '🔥 火焰形态' : '❄ 冰冻形态');
+  const names = { small: '🍄 小马里奥', big: '🍄 大马里奥', fire: '🔥 火焰形态 Lv.1', ice: '❄ 冰冻形态', thunder: '⚡ 雷电形态', boom: '🪃 回旋镖形态' };
+  showToast(names[kind] || kind);
   sfx.powerup();
 }
 function devAction(a) {
   if (a === 'close') { setDevMode(false); return; }
-  if (a === 'p-small' || a === 'p-big' || a === 'p-fire' || a === 'p-ice') { devSetPower(a.slice(2)); return; }
+  if (a === 'p-small' || a === 'p-big' || a === 'p-fire' || a === 'p-ice' || a === 'p-thunder' || a === 'p-boom') { devSetPower(a.slice(2)); return; }
+  if (a === 'fire-max') {
+    if (mode !== 'play' || !player || player.hidden) { showToast('仅游戏中可切换形态'); return; }
+    const p = player; const feet = p.y + p.h;
+    p.power = 'fire'; p.fireLv = 3; p.h = 28; p.y = feet - 28; p.transform = 16;
+    unlockAchv('fire'); unlockAchv('fire3');
+    showToast('☄️ 火焰形态 Lv.3（烈焰风暴）');
+    sfx.powerup();
+    return;
+  }
   if (a === 'unlock-all') {
     progress.unlocked = LEVEL_LIST.length - 1; saveProgress();
     if (overlayKind === 'title') setOverlay('title');
@@ -3800,7 +4019,7 @@ window.__MARIO__ = {
         mode, paused, overlay: overlayKind, score, coins, lives, time: +timeLeft.toFixed(1),
         level: levelIndex, world: LEVEL_LIST[levelIndex].world, theme: currentTheme,
         x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
-        w: player.w, h: player.h, power: player.power, onGround: player.onGround, facing: player.facing,
+        w: player.w, h: player.h, power: player.power, fireLv: player.fireLv || 1, onGround: player.onGround, facing: player.facing,
         star: player.star, ride: !!player.ride,
         cam: +camera.x.toFixed(1), enemies: enemies.filter((e) => e.active && !e.dead).length,
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
@@ -3831,7 +4050,13 @@ window.__MARIO__ = {
     clearEnemies() { enemies.forEach((e) => { e.dead = true; }); },
     clearWalkers() { enemies.forEach((e) => { if (e.type !== 'piranha') e.dead = true; }); },
     teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, MAX_CAM_X); },
-    power(p) { const feet = player.y + player.h; player.power = p; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; },
+    power(p) { const feet = player.y + player.h; player.power = p; player.fireLv = 1; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; },
+    fireLv(n) { player.fireLv = clamp(n | 0 || 1, 1, 3); },
+    shoot() { shootFireball(); },
+    projs() { return fireballs.filter((f) => !f.dead).map((f) => ({ kind: f.kind, x: +f.x.toFixed(1), y: +f.y.toFixed(1), w: f.w, h: f.h, vx: +f.vx.toFixed(2), vy: +f.vy.toFixed(2), lv: f.lv, pierce: f.pierce, t: f.t, hits: f.hits.length })); },
+    applyPower(k) { applyPower(k); },
+    hurt() { hurtPlayer(); },
+    pickItem(t) { items.push({ type: t, x: player.x + player.w / 2 - 8, y: player.y, w: 16, h: 16, vx: 0, vy: 0, emerge: 0, dead: false }); },
     setTime(t) { timeLeft = t; },
     pause(v) { togglePause(!!v); },
     settings() { return { ...settings }; },
