@@ -24,6 +24,7 @@
 | 静音 | `M` | 右上角 🔊 声音 | — |
 | 选关（标题页） | `1`–`8` / 点选关卡片 | 点选关卡片 | — |
 | 设置 / 成就 | 标题页或暂停面板按钮 | 同左 | — |
+| 开发者模式（作弊） | 反引号 `` ` `` / 顶栏 🛠 开发者 | 顶栏 🛠 开发者 | — |
 | 开始 / 下一关 / 重来 | `Enter` / `空格` | 点覆盖层按钮 | A |
 
 ## 🍄 玩法要点
@@ -52,6 +53,12 @@
 - ⚙️ **设置面板**（标题页 / 暂停面板进入）：主音量滑块、BGM 开关、音效开关、**难度**（简单 / 普通 / 困难，影响初始生命、时间倍率与敌人速度）、**CRT 扫描线**滤镜开关
 - 🏆 **成就系统（19 项）**：如「初来乍到」「无伤通关」「分数达人」「世界 1 制霸」「冰封千里」「击败库巴」「通关全境（全部 8 关）」「深海探险（通关 3-1）」「跳关大师」「速通选手」等，解锁时顶部弹出提示，可在标题页 / 暂停面板查看进度
 - 🎮 **手柄支持**：接入 USB / 蓝牙手柄即自动识别（Gamepad API），十字键移动、A 跳、B 跑与发射、Start 暂停
+- 🛠 **开发者模式（作弊功能）**：按 `` ` `` 键（反引号）或点顶栏「🛠 开发者」/ 设置面板「开发者模式（作弊）」开关，游戏画面右上角出现可折叠的开发者面板，画面左下角闪烁 `DEV` 标记，开关状态写入设置存档。面板功能：
+  - **作弊开关**（可同时生效）：无敌（掉坑自动拉回顶部、熔岩 / 敌人 / 时间归零都不死）、无限时间（倒计时不再减少）、空中连跳（空中可再次起跳，想跳多高跳多高）、无限火球（解除同屏 2 颗火球上限）
+  - **变身形态**：一键切换 小马里奥 / 大马里奥 / 火焰形态 / 冰冻形态（保持脚底位置不变），另有 ⭐ 无敌星 10 秒、💥 清空屏幕内敌人
+  - **资源**：+10 金币（满 100 自动 +1 命）、+5 生命、+50 秒（上限 999）、+1000 分
+  - **关卡 / 进度**：直接过关（直接结算并计入通关记录）、下一关、重置本关、解锁全部 8 关、解锁全部 19 项成就、关闭开发者
+  - 关闭开发者模式（`` ` `` 键 / 面板「关闭开发者」/ 设置切回关）时全部作弊开关自动复位
 - ❤️ **三条命（难度可调）**：命用完 Game Over，显示本局得分、到达关卡、最高分和本地排行榜
 - 🏆 **最高分 + 本地排行榜**：最高分存进 `super-mario-classic-best`；每局结束成绩存进 `super-mario-classic-top`，保留前 5 名
 - 🎵 **声音**：全部音效与原创 8-bit 风格 BGM 由 Web Audio 实时合成，没有任何音频文件
@@ -66,7 +73,7 @@
 - **关卡**：`LEVEL_DEFS` 八张 212×15 字符地图（`?` 问号块、`M` 蘑菇/火焰花块、`I` 冰冻花块、`*` 星星块、`L` 1UP 块、`V` 隐藏藤蔓块（隐形、可顶出藤蔓）、`B` 砖块、`H` 硬块 / 浮空石台 / 珊瑚礁柱、`p` 水管、`#` 地面 / 阶梯、`S` 已用块），关卡元数据附加 `springs / cannons / firebars / winds / lavas / boss / isCastle / theme`；主题配色表 overworld / cave / sky / desert / castle / water 与配套背景（沙漠金字塔、城堡火把、海底世界）；敌人出生点支持 `squid`（乌贼，可设 y / min / max 巡游范围）与 `cheep`（红鱼，可设 y / vx）
 - **音效**：Web Audio API 实时合成的方波 / 三角波音效（跳跃、金币、顶块、变身、踩敌、踢壳、火球、冰冻、弹簧、受伤、Boss 受击、通关、1UP、星星……）和循环 BGM；受设置面板音量 / 开关控制
 - **存档**：`localStorage`：`super-mario-classic-best`（最高分）、`super-mario-classic-top`（排行榜）、`super-mario-classic-settings`（设置）、`super-mario-classic-progress`（关卡解锁与通关）、`super-mario-classic-achv`（成就）、`super-mario-classic-speedrun`（每关最佳速通用时）
-- **调试接口**：控制台里有 `window.__MARIO__.debug`，可 `start()` / `tick(n)` / `teleport(x,y)` / `power('big')` / `power('ice')` / `star(sec)` / `bump(tx,ty)` / `setLevel(i)` / `nextLevel()` / `unlockAllLevels()` / `settings()` / `setSettings({...})` / `progress()` / `achvList()` / `meta()` / `state()` / `vineInfo()` / `warpChoose(i)` / `rta()` / `speedrun()` 等，方便做自动化测试和改关卡
+- **调试接口**：控制台里有 `window.__MARIO__.debug`，可 `start()` / `tick(n)` / `teleport(x,y)` / `power('big')` / `power('ice')` / `star(sec)` / `bump(tx,ty)` / `setLevel(i)` / `nextLevel()` / `unlockAllLevels()` / `settings()` / `setSettings({...})` / `progress()` / `achvList()` / `meta()` / `state()` / `vineInfo()` / `warpChoose(i)` / `rta()` / `speedrun()` / `dev()` / `setDev(bool)` / `devToggle('god'|'infTime'|'multiJump'|'infFire')` / `devAction('p-fire'|'coins'|'clear-level'|…)` 等，方便做自动化测试和改关卡
 
 ## 🚧 原版之后的改动清单
 
@@ -85,6 +92,7 @@
 - [x] 水下关：3-1 海底奇境（水下浮力物理 / 乌贼 / 红鱼 / 海底背景）
 - [x] 隐藏跳关藤蔓（1-1 水管顶隐藏砖 → 跳关面板直达 2-1 / 2-2 / 2-3 / 3-1）
 - [x] 速通计时（顶栏 RTA + 每关最佳用时存档 + 新纪录提示 + 速通成就）
+- [x] 开发者模式（作弊面板：无敌 / 无限时间 / 空中连跳 / 无限火球 / 变身形态 / 加资源 / 直接过关 / 解锁全关卡与全成就）
 - [ ] 按键布局自定义
 - [ ] 操作回放
 

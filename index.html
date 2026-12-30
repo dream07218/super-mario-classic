@@ -126,11 +126,39 @@
   .level-btn.done b::after { content: " ✓"; color: #7dff9a; }
   .btn.small { font-size: 13px; padding: 7px 16px; border-width: 2px; letter-spacing: 1px; box-shadow: 0 4px 0 #a06a00; }
   .btn.ghost.small { box-shadow: 0 4px 0 #121838; }
-  #setBtn {
+  #setBtn, #devBtn {
     font: inherit; letter-spacing: 1px; color: #c9d2ff; background: #1a2148; border: 1px solid #37427e;
     border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; flex: none;
   }
-  #setBtn:hover { background: #232c5e; }
+  #setBtn:hover, #devBtn:hover { background: #232c5e; }
+  #devBtn.on { background: #4a3c08; border-color: #fcd800; color: #fcd800; }
+  /* ---------- 开发者模式面板 ---------- */
+  #devPanel {
+    position: absolute; top: 6px; right: 6px; z-index: 6; width: 200px; max-height: calc(100% - 12px); overflow-y: auto;
+    background: rgba(8,10,26,.93); border: 1px solid #fcd800; border-radius: 8px; padding: 6px 7px 7px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.6); color: #e8ecff; font-family: Consolas, "Microsoft YaHei", monospace;
+    font-size: 11px; line-height: 1.25; display: flex; flex-direction: column; gap: 5px; text-align: left;
+  }
+  #devPanel.hidden { display: none; }
+  .dev-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: #fcd800; letter-spacing: 1px; white-space: nowrap; font-weight: 700; }
+  .dev-head .t-mini { display: none; }
+  .dev-head button { font: inherit; color: #c9d2ff; background: #1a2148; border: 1px solid #37427e; border-radius: 4px; padding: 0 6px; line-height: 16px; cursor: pointer; }
+  #devPanel.collapsed { width: auto; }
+  #devPanel.collapsed .dev-body, #devPanel.collapsed .t-full { display: none; }
+  #devPanel.collapsed .t-mini { display: inline; }
+  .dev-body { display: flex; flex-direction: column; gap: 4px; }
+  .dev-toggles, .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .dev-tog, .dev-grid button {
+    font-family: inherit; font-size: 10.5px; padding: 3px 4px; border-radius: 5px; border: 1px solid #4b5aa8;
+    background: #1a2148; color: #c6cffa; cursor: pointer; white-space: nowrap; touch-action: manipulation;
+  }
+  .dev-tog:hover, .dev-grid button:hover { border-color: #fcd800; }
+  .dev-tog.on { background: #fcd800; color: #2a1200; border-color: #a06a00; font-weight: 800; }
+  .dev-sec { font-size: 9.5px; color: #7d89b8; letter-spacing: 1px; margin-top: 1px; }
+  @media (pointer: coarse), (max-width: 760px) {
+    #devPanel { width: 164px; font-size: 10px; padding: 5px 5px 6px; }
+    .dev-tog, .dev-grid button { font-size: 9.5px; padding: 3px 2px; }
+  }
   #rtaLabel {
     font: inherit; letter-spacing: 1px; color: #fcd800; background: #141d44; border: 1px solid #37427e;
     border-radius: 6px; padding: 4px 10px; white-space: nowrap; flex: none; min-width: 112px; text-align: center;
@@ -179,12 +207,52 @@
   <div id="topbar">
     <div class="brand"><span class="dot"></span>SUPER MARIO · WEB CLASSIC</div>
     <span id="rtaLabel" aria-label="速通计时">⏱ --:--.--</span>
+    <button id="devBtn" type="button" aria-label="切换开发者模式">🛠 开发者</button>
     <button id="setBtn" type="button" aria-label="打开设置">⚙ 设置</button>
     <button id="muteBtn" type="button" aria-label="切换声音">🔊 声音</button>
   </div>
   <div id="stage">
     <canvas id="game" width="256" height="240" aria-label="超级马里奥游戏画面"></canvas>
     <div id="overlay" class="show"></div>
+    <div id="devPanel" class="hidden" aria-label="开发者模式作弊面板">
+      <div class="dev-head">
+        <span class="t-full">🛠 开发者模式</span><span class="t-mini">🛠 DEV</span>
+        <button id="devCollapse" type="button" aria-label="折叠或展开">—</button>
+      </div>
+      <div class="dev-body">
+        <div class="dev-toggles">
+          <button class="dev-tog" data-cheat="god" type="button">无敌</button>
+          <button class="dev-tog" data-cheat="infTime" type="button">无限时间</button>
+          <button class="dev-tog" data-cheat="multiJump" type="button">空中连跳</button>
+          <button class="dev-tog" data-cheat="infFire" type="button">无限火球</button>
+        </div>
+        <div class="dev-sec">变身形态</div>
+        <div class="dev-grid">
+          <button data-dev="p-small" type="button">小马里奥</button>
+          <button data-dev="p-big" type="button">大马里奥</button>
+          <button data-dev="p-fire" type="button">火焰形态</button>
+          <button data-dev="p-ice" type="button">冰冻形态</button>
+          <button data-dev="star" type="button">⭐ 无敌星</button>
+          <button data-dev="clear-enemies" type="button">💥 清空敌人</button>
+        </div>
+        <div class="dev-sec">资源</div>
+        <div class="dev-grid">
+          <button data-dev="coins" type="button">+10 金币</button>
+          <button data-dev="lives" type="button">+5 生命</button>
+          <button data-dev="time" type="button">+50 秒</button>
+          <button data-dev="score" type="button">+1000 分</button>
+        </div>
+        <div class="dev-sec">关卡 / 进度</div>
+        <div class="dev-grid">
+          <button data-dev="clear-level" type="button">⏭ 直接过关</button>
+          <button data-dev="next-level" type="button">下一关 →</button>
+          <button data-dev="reset-level" type="button">重置本关</button>
+          <button data-dev="unlock-all" type="button">解锁全部关卡</button>
+          <button data-dev="all-achv" type="button">解锁全部成就</button>
+          <button data-dev="close" type="button">关闭开发者</button>
+        </div>
+      </div>
+    </div>
   </div>
   <div id="hintBar">
     <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
@@ -193,6 +261,7 @@
     <span><kbd>P</kbd> 暂停</span>
     <span><kbd>1</kbd>–<kbd>8</kbd> 选关</span>
     <span><kbd>M</kbd> 静音</span>
+    <span><kbd>`</kbd> 开发者模式</span>
     <span class="note">同人致敬 · 非任天堂官方作品 · 画面取材原版 NES 精灵图集 · 音效实时合成</span>
   </div>
 </div>
@@ -1366,7 +1435,7 @@ const DIFF = {
   normal: { label: '普通', lives: 3, timeMul: 1, spd: 1 },
   hard: { label: '困难', lives: 2, timeMul: 0.9, spd: 1.15 },
 };
-let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true };
+let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true, devMode: false };
 try {
   const raw = JSON.parse(localStorage.getItem('super-mario-classic-settings') || '{}');
   if (raw && typeof raw === 'object') {
@@ -1375,12 +1444,14 @@ try {
     if (typeof raw.sfx === 'boolean') settings.sfx = raw.sfx;
     if (raw.difficulty && DIFF[raw.difficulty]) settings.difficulty = raw.difficulty;
     if (typeof raw.crt === 'boolean') settings.crt = raw.crt;
+    if (typeof raw.devMode === 'boolean') settings.devMode = raw.devMode;
   }
 } catch (err) {}
 function saveSettings() { try { localStorage.setItem('super-mario-classic-settings', JSON.stringify(settings)); } catch (err) {} }
 function applySettings() {
   if (masterGain) masterGain.gain.value = 0.7 * settings.volume;
   if (stageEl) stageEl.classList.toggle('no-crt', !settings.crt);
+  setDevMode(!!settings.devMode, true);
   if (!settings.bgm) stopBgm();
   else if (mode === 'play' && !paused && actx && !muted) startBgm();
 }
@@ -1488,6 +1559,10 @@ let camera = { x: 0 };
 let player = null;
 let flagY = 56, flagPhase = 0, flagTimer = 0, clearTimer = 0, deathTimer = 0, clearShown = false;
 let combo = 0, gameTime = 0, timeBonus = 0, godMode = false, autoLoop = true;
+/* 开发者模式（作弊）：开关状态在 dev，持久化只记 settings.devMode */
+const dev = { on: false, god: false, infTime: false, multiJump: false, infFire: false };
+let devCollapsed = false;
+const cheat = (k) => dev.on && !!dev[k];
 let vine = null, rtaFrames = 0;   /* 隐藏藤蔓 / 本次尝试速通帧数 */
 
 const input = { left: false, right: false, jump: false, run: false, jumpEdge: false, runEdge: false, jumpBuffer: 0 };
@@ -1799,9 +1874,11 @@ function updateItem(it) {
 /* ---------- 火球 ---------- */
 function shootFireball() {
   if (mode !== 'play' || (player.power !== 'fire' && player.power !== 'ice')) return;
-  let count = 0;
-  for (const f of fireballs) if (!f.dead) count++;
-  if (count >= 2) return;
+  if (!cheat('infFire')) {
+    let count = 0;
+    for (const f of fireballs) if (!f.dead) count++;
+    if (count >= 2) return;
+  }
   const p = player;
   fireballs.push({
     x: p.facing > 0 ? p.x + p.w - 2 : p.x - 6,
@@ -1989,7 +2066,7 @@ function stepPlayer() {
     p.onGround = false;
     if (jumpEdge) tone(190, 0.07, { slide: 330, vol: 0.05 });
   } else {
-    if (input.jumpBuffer > 0 && p.coyote > 0) {
+    if (input.jumpBuffer > 0 && (p.coyote > 0 || cheat('multiJump'))) {
       p.vy = JUMP_V; p.onGround = false; p.coyote = 0; p.jumpBuffer = 0; p.jumping = true;
       p.ride = null;
       sfx.jump();
@@ -2037,10 +2114,13 @@ function stepPlayer() {
 
   /* 熔岩池 */
   for (const lv of lavas) {
-    if (p.x + p.w > lv.x0 * TILE && p.x < lv.x1 * TILE && p.y + p.h > lv.y * TILE + 6) { killPlayer(); return; }
+    if (p.x + p.w > lv.x0 * TILE && p.x < lv.x1 * TILE && p.y + p.h > lv.y * TILE + 6) { if (!godMode) { killPlayer(); return; } }
   }
 
-  if (p.y > VIEW_H + 24) { killPlayer(); return; }
+  if (p.y > VIEW_H + 24) {
+    if (godMode) { p.y = 0; p.vy = 0; p.onGround = false; p.jumping = false; p.ride = null; }
+    else { killPlayer(); return; }
+  }
 
   collectTileCoins(p);
 
@@ -2569,8 +2649,11 @@ function step() {
   if (paused) return;
   rtaFrames++;
 
-  timeLeft -= 2.5 / 60;
-  if (timeLeft <= 0) { timeLeft = 0; killPlayer(); return; }
+  if (cheat('infTime')) { if (timeLeft <= 0) timeLeft = 1; }
+  else {
+    timeLeft -= 2.5 / 60;
+    if (timeLeft <= 0) { timeLeft = 0; killPlayer(); return; }
+  }
 
   const p = player;
   if (p.invuln > 0) p.invuln--;
@@ -3108,6 +3191,7 @@ function drawHUD(g) {
   drawText(g, pad(Math.ceil(timeLeft), 3), 208, 16, timeLeft < 100 ? '#fcd800' : '#ffffff', null);
   if (player && player.power === 'ice') drawText(g, 'ICE', 24, 24, '#7ce0fc', '#000000');
   if (player && player.star > 0) drawText(g, 'STAR', 24, player.power === 'ice' ? 32 : 24, Math.floor(gameTime / 5) % 2 ? '#fcd800' : '#ffffff', '#000000');
+  if (dev.on) drawText(g, 'DEV', 4, VIEW_H - 10, Math.floor(gameTime / 20) % 2 ? '#fcd800' : '#ff5a5a', '#000000');
 }
 
 /* ---------- 总渲染 ---------- */
@@ -3150,6 +3234,9 @@ const topbarEl = document.getElementById('topbar');
 const hintBarEl = document.getElementById('hintBar');
 const touchEl = document.getElementById('touch');
 const setBtn = document.getElementById('setBtn');
+const devBtn = document.getElementById('devBtn');
+const devPanelEl = document.getElementById('devPanel');
+const devCollapseBtn = document.getElementById('devCollapse');
 const rtaLabelEl = document.getElementById('rtaLabel');
 let lastRtaText = '';
 function updateRtaLabel() {
@@ -3236,8 +3323,9 @@ function setOverlay(kind, data = {}) {
       '<div class="set-row"><span>音效</span>' + seg('sfx', [[true, '开'], [false, '关']]) + '</div>' +
       '<div class="set-row"><span>难度</span>' + seg('difficulty', [['easy', '简单'], ['normal', '普通'], ['hard', '困难']]) + '</div>' +
       '<div class="set-row"><span>CRT 扫描线</span>' + seg('crt', [[true, '开'], [false, '关']]) + '</div>' +
+      '<div class="set-row"><span>开发者模式（作弊）</span>' + seg('devMode', [[true, '开'], [false, '关']]) + '</div>' +
       '</div>' +
-      '<div class="tip">难度影响初始生命、倒计时与敌人速度 · 更改即时生效</div>' +
+      '<div class="tip">难度影响初始生命、倒计时与敌人速度 · 更改即时生效 · 开发者模式可用顶栏 🛠 或 ` 键快捷开关</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="close-settings" type="button">完成</button>' +
       '<button class="btn ghost small" data-action="reset-progress" type="button">清除关卡进度</button>' +
@@ -3346,10 +3434,11 @@ overlayEl.addEventListener('click', (e) => {
   } else if (action.startsWith('set-')) {
     const key = action.slice(4);
     const v = btn.dataset.val;
-    if (key === 'bgm' || key === 'sfx' || key === 'crt') settings[key] = v === 'true';
+    if (key === 'bgm' || key === 'sfx' || key === 'crt' || key === 'devMode') settings[key] = v === 'true';
     else if (key === 'difficulty') { if (DIFF[v]) settings.difficulty = v; }
     saveSettings();
     applySettings();
+    if (key === 'devMode') { setOverlay('settings'); return; }
     setOverlay('settings');
   }
 });
@@ -3407,6 +3496,124 @@ setBtn.addEventListener('click', () => {
   }
 });
 
+/* ---------- 开发者模式（作弊） ---------- */
+function syncDevUI() {
+  if (devBtn) devBtn.classList.toggle('on', dev.on);
+  if (devPanelEl) {
+    devPanelEl.classList.toggle('hidden', !dev.on);
+    devPanelEl.classList.toggle('collapsed', devCollapsed);
+    for (const b of devPanelEl.querySelectorAll('.dev-tog')) b.classList.toggle('on', !!dev[b.dataset.cheat]);
+  }
+  if (devCollapseBtn) devCollapseBtn.textContent = devCollapsed ? '+' : '—';
+}
+function setDevMode(on, silent) {
+  dev.on = !!on;
+  if (!dev.on) { dev.god = dev.infTime = dev.multiJump = dev.infFire = false; godMode = false; }
+  else godMode = !!dev.god;
+  settings.devMode = dev.on;
+  saveSettings();
+  syncDevUI();
+  if (!silent) showToast(dev.on ? '🛠 开发者模式已开启' : '🛠 开发者模式已关闭');
+}
+function devToggle(k) {
+  if (!(k in dev) || k === 'on') return;
+  if (!dev.on) setDevMode(true, true);
+  dev[k] = !dev[k];
+  if (k === 'god') godMode = dev.god;
+  syncDevUI();
+  const names = { god: '无敌', infTime: '无限时间', multiJump: '空中连跳', infFire: '无限火球' };
+  showToast((dev[k] ? '✅ ' : '⛔ ') + names[k] + (dev[k] ? ' 已开启' : ' 已关闭'));
+}
+function devSetPower(kind) {
+  if (mode !== 'play' || !player || player.hidden) { showToast('仅游戏中可切换形态'); return; }
+  const p = player;
+  const feet = p.y + p.h;
+  p.power = kind;
+  p.h = kind === 'small' ? 16 : 28;
+  p.y = feet - p.h;
+  p.transform = 16;
+  showToast(kind === 'small' ? '🍄 小马里奥' : kind === 'big' ? '🍄 大马里奥' : kind === 'fire' ? '🔥 火焰形态' : '❄ 冰冻形态');
+  sfx.powerup();
+}
+function devAction(a) {
+  if (a === 'close') { setDevMode(false); return; }
+  if (a === 'p-small' || a === 'p-big' || a === 'p-fire' || a === 'p-ice') { devSetPower(a.slice(2)); return; }
+  if (a === 'unlock-all') {
+    progress.unlocked = LEVEL_LIST.length - 1; saveProgress();
+    if (overlayKind === 'title') setOverlay('title');
+    showToast('🔓 已解锁全部 ' + LEVEL_LIST.length + ' 关');
+    return;
+  }
+  if (a === 'all-achv') {
+    let added = 0;
+    for (const d of ACHV_DEFS) if (!hasAchv(d.id)) { achv.unlocked.push(d.id); added++; }
+    saveAchv();
+    if (overlayKind === 'achv') setOverlay('achv');
+    showToast('🏆 已解锁全部成就（共 ' + ACHV_DEFS.length + ' 项，新增 ' + added + '）');
+    return;
+  }
+  if (a === 'clear-level') {
+    if (mode !== 'play' || !player) { showToast('仅游戏中可设置直接过关'); return; }
+    if (player.hidden) return;
+    player.hidden = true; mode = 'clear'; clearTimer = 0;
+    timeBonus = Math.ceil(timeLeft) * 50;
+    score += timeBonus;
+    stopBgm();
+    sfx.clear();
+    showToast('⏭ 直接过关');
+    return;
+  }
+  if (a === 'next-level') {
+    if (mode === 'title') { showToast('先开始游戏'); return; }
+    startNextLevel();
+    showToast('下一关：' + LEVEL_LIST[levelIndex].world + ' ' + LEVEL_LIST[levelIndex].name);
+    return;
+  }
+  if (a === 'reset-level') {
+    if (mode === 'title') { showToast('先开始游戏'); return; }
+    resetLevel(checkpoint > 0, true);
+    showToast('🔄 本关已重置');
+    return;
+  }
+  if (mode !== 'play' || !player) { showToast('仅游戏中生效'); return; }
+  if (a === 'star') { player.star = 600; showToast('⭐ 无敌星 10 秒'); }
+  else if (a === 'clear-enemies') {
+    let n = 0;
+    for (const e of enemies) {
+      if (!e.active || e.dead || e.type === 'piranha' || e.type === 'bowser') continue;
+      if (e.state !== 'walk' && e.state !== 'fly' && e.state !== 'swim' && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'frozen') continue;
+      flipEnemy(e, 0); n++;
+    }
+    showToast('💥 清除了 ' + n + ' 个敌人');
+  } else if (a === 'coins') {
+    coins += 10; runStats.coinsTotal += 10;
+    while (coins >= 100) { coins -= 100; lives += 1; }
+    showToast('🪙 +10 金币');
+  } else if (a === 'lives') { lives += 5; showToast('❤ +5 生命'); }
+  else if (a === 'time') { timeLeft = Math.min(999, Math.ceil(timeLeft) + 50); showToast('⏱ +50 秒'); }
+  else if (a === 'score') { score += 1000; addPopup(player.x + player.w / 2, player.y - 8, '1000'); showToast('★ +1000 分'); }
+}
+if (devBtn) devBtn.addEventListener('click', () => {
+  ensureAudio();
+  try { devBtn.blur(); } catch (err) {}
+  setDevMode(!dev.on);
+});
+if (devCollapseBtn) devCollapseBtn.addEventListener('click', () => {
+  devCollapsed = !devCollapsed; syncDevUI();
+  try { devCollapseBtn.blur(); } catch (err) {}
+});
+if (devPanelEl) {
+  devPanelEl.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    try { t.blur(); } catch (err) {}
+    ensureAudio();
+    if (t.dataset.cheat) devToggle(t.dataset.cheat);
+    else if (t.dataset.dev) devAction(t.dataset.dev);
+  });
+}
+
 /* ---------- 键盘 ---------- */
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left',
@@ -3449,6 +3656,12 @@ function pollGamepad() {
 }
 window.addEventListener('keydown', (e) => {
   const code = e.code;
+  if (code === 'Backquote') {
+    if (e.repeat) return;
+    e.preventDefault(); ensureAudio();
+    setDevMode(!dev.on);
+    return;
+  }
   if (code === 'KeyP' || code === 'Escape') {
     if (e.repeat) return;
     if (overlayKind === 'title') return;
@@ -3647,6 +3860,10 @@ window.__MARIO__ = {
     rta() { return { frames: rtaFrames, ms: Math.round(rtaFrames * 1000 / 60), text: fmtRta(rtaFrames * 1000 / 60) }; },
     speedrun() { return JSON.parse(JSON.stringify(speedrun)); },
     resetSpeedrun() { speedrun = {}; saveSpeedrun(); },
+    dev() { return { ...dev, godMode, collapsed: devCollapsed, panelVisible: !!devPanelEl && !devPanelEl.classList.contains('hidden') }; },
+    setDev(on) { setDevMode(!!on, true); },
+    devToggle(k) { devToggle(k); },
+    devAction(a) { devAction(a); },
     render() { render(); },
     renderScene(camX, pxX, feetY, power, t) {
       camera.x = clamp(camX, 0, MAX_CAM_X);
