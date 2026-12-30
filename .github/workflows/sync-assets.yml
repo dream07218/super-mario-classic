@@ -1,0 +1,46 @@
+name: Sync v3 assets (temporary)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch assets
+        run: |
+          set -e
+          mkdir -p tools .github/workflows desktop-app
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/VfVVCx42Q7' -o index.html
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/vB2Y39DWyD' -o README.md
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/6BvInKhQKX' -o preview.png
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/VBicQNfAvI' -o tools/selfcheck.mjs
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/avqzkd4Pia' -o .github/workflows/ci.yml
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/jshXOrga9w' -o desktop-app/index.html
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/bIYLCsCMAg' -o desktop-app/main.js
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/mM8RfVY7hs' -o desktop-app/package.json
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/fcD9y1geWU' -o desktop-app/package-lock.json
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/JcjV7r8mBl' -o desktop-app/LICENSE
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 'https://aka.doubaocdn.com/s/cygHPyZaYT' -o desktop-app/icon.ico
+          ls -la index.html preview.png desktop-app/index.html tools/selfcheck.mjs .github/workflows/ci.yml
+      - name: Commit and push main + gh-pages
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          rm -f .github/workflows/sync-assets.yml
+          git add -A
+          git commit -m 'feat: 11 项专家审查改造与 Electron 45.8.3 桌面版'
+          git push origin main
+          git push origin HEAD:gh-pages --force
