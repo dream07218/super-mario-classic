@@ -1,0 +1,31 @@
+name: sync-assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download assets
+        run: |
+          curl -fsSL 'https://aka.doubaocdn.com/s/FoxjKynCYG' -o index.html
+          curl -fsSL 'https://aka.doubaocdn.com/s/iQLFz7XBH7' -o README.md
+          curl -fsSL 'https://aka.doubaocdn.com/s/Pn8oYztqIC' -o preview.png
+      - name: Commit and sync gh-pages
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html README.md preview.png
+          if ! git diff --cached --quiet; then
+            git commit -m 'Sync 8 worlds x 32 levels classic update'
+            git push origin main
+          fi
+          git push origin main:gh-pages --force
