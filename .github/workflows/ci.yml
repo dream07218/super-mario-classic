@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  selfcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Static self-check (syntax / duplicates / feature markers)
+        run: node tools/selfcheck.mjs
+      - name: Check required files
+        run: |
+          test -f index.html
+          test -f README.md
+          test -f LICENSE
+          test -f preview.png
+          test -f .nojekyll
+          test -f tools/selfcheck.mjs
+          test -f desktop-app/index.html
+      - name: Desktop index.html must match web build
+        run: cmp -s index.html desktop-app/index.html
