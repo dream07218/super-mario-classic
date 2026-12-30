@@ -1,3 +1,4 @@
+# sync v2
 name: sync-assets
 on:
   push:
