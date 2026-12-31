@@ -59,6 +59,16 @@ const markers = [
   ['第五轮复审：水管密室受控/快照存档/分难度榜', ['PIPE_ROOM_MAX', 'bonusVisits', 'roomTimePenalty', 'function camLimit', 'function snapshotApply', 'function snapshotValidate', 'speedrunValid', 'function normalizeTopEntries', 'data-action="open-leaderboard"']],
   ['第五轮复审：净化加固/轻量追赶/试炼与Boss单练', ['function normalizeKeyBindings', 'BINDABLE_KEY_RE', 'touchUi', 'function startBossPractice', 'data-action="open-practice"', 'Boss 单练', 'e.trial = true', 'leaderboardReturn']],
   ['第五轮复审：BGM续播/色弱徽标/焦点滚动', ['startBgm(true)', 'CB_COLORS', 'function drawCbBadge', 'function focusMenuEl', 'align-items: safe center']],
+  ['第六轮：NG+ 安全移动平台与 3 名精英真实化', ['const platClear', 'const pickElite', 'placedPlat', 'lv.coinRowHint', 'e.elite = true', 'function noteEliteKill', 'function drawEliteMark', 'ngplus_clear', 'elite_hunter']],
+  ['第六轮：技能试炼可见/分级/奖励', ['TRIAL_WORLDS', 'function completeTrial', 'function drawTrialMark', 'TRIAL 0/1', 'TRIAL OK', 'TRIAL --', 'super-mario-classic-trials', '试炼需用技能', '试炼大师']],
+  ['第六轮：全端单层滚动 / 320 触控 / 弹窗隐藏触控 / CRT 回退', ['唯一纵向滚动容器', 'body.ui-modal #touch', 'ui-modal', 'min(calc(var(--tsize, 64px) * 0.86)', 'max-width: 380px', 'align-items: safe center']],
+  ['第六轮：色弱无滤镜 + 全敌人/道具/砖块字母徽标 + 熔岩气流纹理', ['CB_ENEMY_TAG', 'CB_ITEM_TAG', 'CB_TILE_TAG', 'function drawCbTag', 'function drawCbHpBar', '色弱标记图例', 'drawWinds', 'drawLava']],
+  ['第六轮：存档整体导入校验/备份回滚/二次确认清理', ['SAVE_DATA_KEYS', 'BACKUP_KEY', 'hasImportBackup', 'restore-backup', 'checksum-missing', 'reset-progress', 'reset-all', 'data-action="export-save"']],
+  ['第六轮：快照关卡绑定与实体上限校验', ['levelIndex,', 'function snapshotValidate', 'snapshotValidate(s, levelIndex)', 'caps = { enemies: 300', 'expectedLevel', 'p.vx = clamp(Number(p.vx), -32, 32)']],
+  ['第六轮：Boss 单练难度/命数/最佳与完整排行榜', ['DIFF[runDifficulty].lives', 'function savePracticeBest', 'function fmtMsShort', 'practiceBest', 'practice-info', 'clear-boards', 'clear-speedrun', 'clear-best', 'speed-grid', 'practice-again']],
+  ['第六轮：8 个 Boss 二阶段新招', ['BOSS_P2_TAGS', 'BOSS_MOVES', "kind === 'fan3'", "kind === 'tide'", "kind === 'frostRing'", '三向火预警', '潮涌预警', '冰环预警', '终章狂暴']],
+  ['第六轮：冒险档案/长期统计/制作名单/标题 meta', ['profile = { deaths', 'function saveProfile', 'profile.deaths', 'profile.clears', 'overlayKind === \'archive\'', 'archive-grid', 'credits-panel', 'open-archive', 'lv-meta']],
+  ['第六轮：Boss 血量随难度变化', ["const bmul = runDifficulty === 'easy' ? 0.8", 'Math.round((w === 8 ? 16 : 4 + w) * bmul)']],
 ];
 for (const [label, list] of markers) {
   for (const m of list) ok(html.includes(m), `缺少标记（${label}）：${m}`);
@@ -67,7 +77,7 @@ for (const [label, list] of markers) {
 // 成就数量与定义一致性
 const achvBlock = js.slice(js.indexOf('const ACHV_DEFS = ['), js.indexOf('];', js.indexOf('const ACHV_DEFS = [')));
 const achvCount = [...achvBlock.matchAll(/\bid:\s*'[a-z0-9_]+'/g)].length;
-ok(achvCount >= 27, `成就定义数量异常：${achvCount}（应 ≥ 27）`);
+ok(achvCount >= 30, `成就定义数量异常：${achvCount}（应 ≥ 30）`);
 
 if (errors.length) {
   console.error('SELF-CHECK FAILED');
