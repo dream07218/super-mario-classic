@@ -239,14 +239,15 @@ function pageSuite() {
   }
   d.god(false);
   const rsEnd = d.state();
-  const rushBest = JSON.parse(localStorage.getItem('super-mario-classic-bossrush') || 'null');
+  const rushBestRaw = JSON.parse(localStorage.getItem('super-mario-classic-bossrush') || 'null');
+  const rushBest = rushBestRaw && rushBestRaw.normal ? rushBestRaw.normal : null;
   ok(rs0.bossRush === true && rs0.bossRushFrames >= 60, 'BOSS RUSH 启动并累加全程帧');
   ok(rewardText, 'BOSS RUSH 中场补给文案');
   ok(midLives >= 1 && midCharge >= 1, `BOSS RUSH 中场 +1 命 +1 充能（lives+${midLives}）`);
   ok(!!rushBest && rushBest.ms > 1000, `BOSS RUSH 最佳为全程用时（实际 ${rushBest && rushBest.ms}ms）`);
   ok(rsEnd.bossRushFrames >= 60, 'BOSS RUSH 8 场全程累计帧');
   ok(!!document.querySelector('#overlay [data-action="back-title"]'), 'BOSS RUSH 最终结算有返回标题');
-  data.rush = { frames: rsEnd.bossRushFrames, ms: rushBest && rushBest.ms, midLives, midCharge };
+  data.rush = { frames: rsEnd.bossRushFrames, ms: rushBest && rushBest.ms, midLives, midCharge, byDiff: rushBestRaw };
 
   d.startBossRush();
   for (let k = 0; k < 40 && d.state().overlay !== 'gameover'; k++) { d.hurt(); d.tick(150, false); }
@@ -400,7 +401,7 @@ function pageSuite() {
     ok(spKeys && !Object.prototype.hasOwnProperty.call(spKeys, 'difficulty') && spKeys.keys.left.join(',') === 'KeyA' && spKeys.keys.jump.join(',') === 'KeyB', '键位净化：固定键 / 重复键 / 跨动作冲突剔除 / 非法难度丢弃');
     d.showTitle();
     const lbCount = click('#overlay [data-action="open-leaderboard"]') ? document.querySelectorAll('#overlay .lb-title').length : 0;
-    ok(lbCount >= 6, '完整排行榜含四榜+BOSS RUSH 最佳+32 关速通');
+    ok(lbCount >= 6, '完整排行榜含六榜+BOSS RUSH 分难度最佳+32 关速通');
     const lbText = document.querySelector('#overlay') ? document.querySelector('#overlay').textContent : '';
     ok(/BOSS RUSH/.test(lbText) && /单关速通/.test(lbText) && !!document.querySelector('#overlay [data-action="clear-boards"]') && !!document.querySelector('#overlay [data-action="clear-speedrun"]'), '完整排行榜入口与清空按钮齐全');
     data.v5 = { trial: tr.length, touchOn, touchOff, lbCount, practice: pr.world };
@@ -723,6 +724,105 @@ function pageSuite() {
   } catch (e) { ok(false, '第十轮抽查异常：' + (e && e.message ? e.message : String(e))); }
   data.v10 = v10;
 
+  // 18) 第十一轮 7 项修复抽查
+  const v11 = {};
+  try {
+    const txt11 = () => ((document.getElementById('overlay') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+    const tick11 = (cond, max, n) => { for (let k = 0; k < max && !cond(); k++) d.tick(n || 1, false); };
+    const fresh11 = (diff) => { d.god(false); d.setSavedRun(null); d.setSettings({ difficulty: diff || 'normal', bgm: false, sfx: false, colorblind: false, devMode: false, keys: null, gpSwap: false }); d.resetProgress(); d.resetAchv(); d.resetSpeedrun(); d.resetTrials(); d.resetProfile(); d.resetBest(); try { d.clearLeaderboard(); } catch (e) {} d.showTitle(); };
+    const clear11 = () => { d.clearEnemies(); d.teleport(195 * 16, 190); d.input({ right: true, run: true }); tick11(() => d.state().overlay === 'clear', 120, 5); d.input({ right: false, run: false }); };
+    const key11 = (el, code) => { const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }); (el || window).dispatchEvent(e); return e; };
+
+    // 18.1 返回标题清空开发者状态；暂停重开 / 带作弊开局保留 devUsed 且不写记录
+    fresh11('normal'); d.start(); d.setDev(true); d.devToggle('god'); d.showTitle();
+    const td11 = d.dev();
+    ok(!td11.on && !td11.god && !td11.godMode && d.settings().devMode === false, '返回标题清空开发者开关与作弊状态');
+    fresh11('normal'); d.start(); d.setDev(true); d.devToggle('god'); d.pause(true); click('#overlay [data-action="restart"]');
+    const sr11 = d.state(); const dr11 = d.dev(); d.setDev(false); d.god(true); clear11();
+    const ov11 = txt11();
+    ok(sr11.mode === 'play' && sr11.devUsed === true && dr11.on === true && dr11.godMode === true && d.state().devUsed === true && !d.speedrun()['1-1'] && !d.achvList().includes('no_damage') && !document.querySelector('#overlay .rta-best'), '暂停重开保留 devUsed，关闭开发者后通关不写速通 / 无伤 / 最佳行');
+    fresh11('normal'); d.showTitle(); d.setDev(true); d.devToggle('god'); d.start(); d.setDev(false); d.god(true); clear11();
+    ok(d.state().devUsed === true && d.state().speedrunValid === false && !d.speedrun()['1-1'] && !document.querySelector('#overlay .rta-best'), '标题带开发者状态开局的本局不计速通 / 不显示最佳行');
+    v11.devCarry = { restartDevUsed: sr11.devUsed, startDevUsed: d.state().devUsed };
+
+    // 18.2 开发者局不写最高分 / 排行榜 / Boss Rush 最佳 / 单练最佳 / 成就
+    fresh11('normal'); d.start(); d.setDev(true); d.devToggle('infTime'); d.devAction('clear-level'); tick11(() => d.state().overlay === 'clear', 60, 10);
+    d.setLevel(31); d.tick(1, false); d.devAction('clear-level'); tick11(() => d.state().overlay === 'clear', 60, 10);
+    const chk11 = { best: localStorage.getItem('super-mario-classic-best'), lb: d.leaderboard(), ng: d.ngBoard(), achv: d.achvList(), row: !!document.querySelector('#overlay .rta-best'), tip: txt11().includes('开发者模式 / 本局使用过作弊') };
+    v11.devCheck = chk11;
+    ok(chk11.best === null && chk11.lb.length === 0 && chk11.ng.length === 0 && chk11.achv.length === 0 && !chk11.row && chk11.tip, '开发者清关不写最高分 / 排行榜 / 成就，隐藏最佳行并提示');
+    const brPreDev = d.bossRushAll();
+    d.showTitle(); d.grantAchv('w1'); d.startBossRush(); d.setDev(true); d.devToggle('god');
+    for (let k = 0; k < 8; k++) { d.devAction('clear-level'); tick11(() => d.state().overlay === 'clear', 60, 10); if (k < 7) { d.nextLevel(); d.tick(1, false); } }
+    const brDev11 = d.bossRushAll();
+    ok(JSON.stringify(brDev11) === JSON.stringify(brPreDev) && !d.achvList().includes('bossrush') && !document.querySelector('#overlay .rta-best') && txt11().includes('开发者模式'), '开发者 Boss Rush 不写连战最佳 / 成就，也不显示最佳行');
+    fresh11('normal'); d.startBossPractice(1); d.tick(1, false);
+    const pPre = JSON.stringify(d.practiceBest());
+    d.setDev(true); d.devToggle('god'); d.devAction('clear-level'); tick11(() => d.state().overlay === 'clear', 60, 10);
+    ok(JSON.stringify(d.practiceBest()) === pPre && txt11().includes('开发者作弊局不计入单练最佳'), '开发者单练不写单练最佳并提示');
+    d.showTitle();
+    v11.devIsolation = { brKept: JSON.stringify(brDev11) === JSON.stringify(brPreDev) };
+
+    // 18.3 键盘菜单：Enter 执行焦点按钮不劫持；方向键建立焦点；设置内确认不误退；档案 / 制作名单可确认返回
+    fresh11('normal');
+    const lb11 = document.querySelector('#overlay [data-action="open-leaderboard"]'); if (lb11) lb11.focus();
+    const en11 = key11(lb11, 'Enter'); const stLb11 = d.state();
+    key11(window, 'Escape');
+    const ea11 = key11(window, 'ArrowDown'); const fa11 = document.querySelector('#overlay .focus');
+    d.overlay('settings');
+    const segT11 = Array.from(document.querySelectorAll('#overlay [data-action="set-bgm"]')).find((b) => b.dataset.val === 'true'); if (segT11) segT11.focus();
+    const es11 = key11(segT11, 'Enter');
+    const set11 = { bgm: d.settings().bgm, kind: d.overlayKind() };
+    d.overlay('archive'); const eArc11 = key11(window, 'Enter'); const arc11 = d.overlayKind();
+    d.overlay('archive');
+    const credBtn11 = document.querySelector('#overlay [data-action="open-credits"]'); if (credBtn11) credBtn11.click();
+    const eCre11 = key11(window, 'Space'); const cre11 = d.overlayKind();
+    d.setSettings({ bgm: false });
+    ok(!!lb11 && en11.defaultPrevented && stLb11.overlay === 'leaderboard' && ea11.defaultPrevented && !!fa11 && es11.defaultPrevented && set11.kind === 'settings' && set11.bgm === true && eArc11.defaultPrevented && arc11 === 'title' && eCre11.defaultPrevented && cre11 === 'archive', '键盘菜单：焦点 Enter 打开对应弹窗 / 方向键导航 / 设置确认不误退 / 档案与制作名单确认返回');
+    v11.keyboard = { titleOverlay: stLb11.overlay, settingsKind: set11.kind, archive: arc11, credits: cre11 };
+
+    // 18.4 BOSS RUSH 最佳按难度分存（简单通关不覆盖普通，旧版记录迁移普通）
+    const brPre11 = d.bossRushAll();
+    fresh11('easy'); d.grantAchv('w1'); d.startBossRush(); d.god(true);
+    for (let r = 0; r < 8; r++) {
+      if (r === 7) d.setBossRushFrames(60);
+      d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 200); tick11(() => d.state().overlay === 'clear', 50, 10);
+      if (r < 7) { d.nextLevel(); d.tick(1, false); }
+    }
+    d.god(false);
+    const brPost11 = d.bossRushAll();
+    const easyOk11 = !!brPost11.easy && brPost11.easy.ms < 3000 && brPost11.normal && brPre11.normal && brPost11.normal.ms === brPre11.normal.ms && brPost11.hard === null;
+    d.overlay('leaderboard'); const lbTxt11 = txt11();
+    d.overlay('archive'); const arTxt11 = txt11();
+    const leg11 = JSON.parse(d.sanitize('super-mario-classic-bossrush', JSON.stringify({ ms: 1234, date: 'old' })) || 'null');
+    ok(easyOk11 && lbTxt11.includes('简 / 普 / 困') && arTxt11.includes('BOSS RUSH 最佳（简 / 普 / 困）') && leg11 && leg11.normal && leg11.normal.ms === 1234 && leg11.easy === null, 'BOSS RUSH 最佳按 简 / 普 / 困 分存，简单不覆盖普通，旧版记录迁移到普通');
+    d.showTitle();
+    v11.rush = { easyMs: brPost11.easy && brPost11.easy.ms, normalMs: brPost11.normal && brPost11.normal.ms };
+
+    // 18.5 开发者面板在标题 / 弹窗上方隐藏，恢复游戏后显示
+    fresh11('normal'); d.showTitle(); d.setDev(true); d.devToggle('god');
+    const dp11 = document.getElementById('devPanel');
+    const dTitle11 = getComputedStyle(dp11).display;
+    d.start(); d.pause(true); const dPause11 = getComputedStyle(dp11).display;
+    d.pause(false); const dPlay11 = getComputedStyle(dp11).display;
+    d.setDev(false);
+    ok(dTitle11 === 'none' && dPause11 === 'none' && dPlay11 !== 'none', '开发者面板在标题 / 暂停弹窗打开时隐藏，回到游戏后恢复');
+    v11.devPanel = { title: dTitle11, pause: dPause11, play: dPlay11 };
+
+    // 18.6 devUsed 存档净化与快照恢复校正
+    fresh11('normal'); d.start(); d.tick(2, false); d.saveRun();
+    const srUnsafe11 = JSON.parse(JSON.stringify(d.savedRun()));
+    srUnsafe11.devUsed = true; srUnsafe11.speedrunValid = true;
+    if (srUnsafe11.snap) { const so11 = JSON.parse(srUnsafe11.snap); so11.speedrunValid = true; srUnsafe11.snap = JSON.stringify(so11); }
+    d.setSavedRun(srUnsafe11); d.restoreSavedRun();
+    const stUnsafe11 = d.state();
+    const sanUnsafe11 = JSON.parse(d.sanitize('super-mario-classic-run', JSON.stringify({ levelIndex: 0, devUsed: true, speedrunValid: true })) || 'null');
+    ok(stUnsafe11.devUsed === true && stUnsafe11.speedrunValid === false && sanUnsafe11 && sanUnsafe11.speedrunValid === false, 'devUsed 存档净化 speedrunValid，恢复后仍为不计速通');
+    d.showTitle();
+    v11.runSanitize = { devUsed: stUnsafe11.devUsed, speedrunValid: stUnsafe11.speedrunValid };
+  } catch (e) { ok(false, '第十一轮抽查异常：' + (e && e.message ? e.message : String(e))); }
+  data.v11 = v11;
+
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
 }
@@ -766,7 +866,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 17 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 18 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));

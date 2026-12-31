@@ -37,7 +37,7 @@ for (const name of fnNames) seen.set(name, (seen.get(name) || 0) + 1);
 const dup = [...seen.entries()].filter(([, n]) => n > 1).map(([k, n]) => `${k}×${n}`);
 ok(dup.length === 0, '存在重复顶层函数声明：' + dup.join(', '));
 
-// 关键机制/内容回归标记（对应专家审查的 11 项深度改造 + 15 项复审修复）
+// 关键机制/内容回归标记（对应多轮专家审查与复审修复，含第十一轮）
 const markers = [
   ['32 关独立 Remix 地形', ['function remixLevel', 'layoutHash', 'SECRET_EXIT_LEVELS']],
   ['8 套 Boss AI 与预警', ['BOSS_TAGS', 'function bossTelegraph', 'function executeBossAttack', 'rainCd', 'slamPending']],
@@ -77,6 +77,7 @@ const markers = [
   ['第六轮：冒险档案/长期统计/制作名单/标题 meta', ['profile = { deaths', 'function saveProfile', 'profile.deaths', 'profile.clears', 'overlayKind === \'archive\'', 'archive-grid', 'credits-panel', 'open-archive', 'lv-meta']],
   ['第六轮：Boss 血量随难度变化', ["const bmul = runDifficulty === 'easy' ? 0.8", 'Math.round((w === 8 ? 16 : 4 + w) * bmul)']],
   ['第十轮：NG+ 不污染主线最高分 / 速通与无伤资格 / 密室入口存档 / NG+ 结算 / BOSS RUSH 中场 / Enter 主按钮 / 文档口径 / 标题恢复标签与锁定焦点', ['if (bossPractice || bossRush || ngPlus) return;', "function recordSpeedrun(world, ms) {", "runDifficulty !== 'normal' || dev.on || speedrunDevUsed", 'function markDevCheat() { speedrunDevUsed = true; speedrunValid = false; }', 'if (!runStats.damaged && !dev.on && !speedrunDevUsed) unlockAchv(\'no_damage\');', 'speedrunValid = !speedrunDevUsed;', 'devUsed: !!speedrunDevUsed', "r.diff === 'normal'", "diff: 'normal'", '进入密室前写入“入口状态”自动存档', 'rtaShowBest', "rtaShowBest: showBestRow", "data.rtaShowBest !== false", "const primary = document.querySelector('#overlay .panel .btn-row .btn.primary')", '共 6 榜', '主线最高分只由普通主线写入', "savedRun.bossRush ? ' · BOSS RUSH' : (savedRun.ngPlus ? ' · NG+' : '')", "b.getAttribute('aria-disabled') !== 'true'"]],
+  ['第十一轮：开发者作弊隔离 / 菜单键盘导航与焦点确认 / BOSS RUSH 分难度最佳 / 开发者面板避让 / devUsed 存档净化', ['function devCheatsActive() { return !!(dev.on || dev.god || dev.infTime || dev.multiJump || dev.infFire); }', 'if (dev.on || speedrunDevUsed) return;', 'speedrunDevUsed = devCheatsActive();', 'body.ui-modal #devPanel { display: none !important; }', 'function overlayFocusButton()', 'const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[code];', 'function blankBossRushBest()', 'function normalizeBossRushBest(raw)', 'function saveBossRushBest(ms, diff)', 'RUSH_DIFFS.map((k) => {', 'speedrunValid: !v.devUsed && v.speedrunValid !== false,', 'if (speedrunDevUsed || dev.on) { speedrunDevUsed = true; speedrunValid = false; }']],
 ];
 for (const [label, list] of markers) {
   for (const m of list) ok(html.includes(m), `缺少标记（${label}）：${m}`);
