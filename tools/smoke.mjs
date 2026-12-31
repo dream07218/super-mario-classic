@@ -398,8 +398,68 @@ function pageSuite() {
     ok(spKeys && !Object.prototype.hasOwnProperty.call(spKeys, 'difficulty') && spKeys.keys.left.join(',') === 'KeyA' && spKeys.keys.jump.join(',') === 'KeyB', '键位净化：固定键 / 重复键 / 跨动作冲突剔除 / 非法难度丢弃');
     d.showTitle();
     const lbCount = click('#overlay [data-action="open-leaderboard"]') ? document.querySelectorAll('#overlay .lb-title').length : 0;
-    ok(lbCount === 4, '完整排行榜四榜同屏');
+    ok(lbCount >= 6, '完整排行榜含四榜+BOSS RUSH 最佳+32 关速通');
+    const lbText = document.querySelector('#overlay') ? document.querySelector('#overlay').textContent : '';
+    ok(/BOSS RUSH/.test(lbText) && /单关速通/.test(lbText) && !!document.querySelector('#overlay [data-action="clear-boards"]') && !!document.querySelector('#overlay [data-action="clear-speedrun"]'), '完整排行榜入口与清空按钮齐全');
     data.v5 = { trial: tr.length, touchOn, touchOff, lbCount, practice: pr.world };
+    // 14) 第六轮 14 项改造抽查
+    const v6 = {};
+    try {
+      d.returnToTitle(); d.setSettings({ difficulty: 'easy', touchUi: 'auto', colorblind: false, keys: null, bgm: false, sfx: false });
+      d.startBossPractice(1); const hpE = d.meta().boss[0].maxHp;
+      d.showTitle(); d.setSettings({ difficulty: 'hard' }); d.startBossPractice(1);
+      const hpH = d.meta().boss[0].maxHp; d.showTitle(); d.setSettings({ difficulty: 'normal' }); d.startBossPractice(1);
+      const hpN = d.meta().boss[0].maxHp; d.showTitle();
+      ok(hpE < hpN && hpN < hpH, `Boss 血量随难度变化（简单 ${hpE} < 普通 ${hpN} < 困难 ${hpH}）`);
+      v6.bossHp = [hpE, hpN, hpH];
+
+      // 试炼：1-1 技能击杀记录，1-2 踩死不算；24 关各 1 个
+      d.resetTrials(); d.start(); d.god(true); d.setLevel(0);
+      let et = d.enemies(); let ti = et.findIndex((e) => e.trial);
+      const sc0 = d.state().score;
+      ok(ti >= 0 && d.hitEnemy(ti, 99, 'fire') && d.trials().includes('1-1') && d.state().score - sc0 >= 500, '技能试炼：技能击杀 +500 并记录');
+      d.setLevel(1); et = d.enemies(); ti = et.findIndex((e) => e.trial);
+      d.killEnemy(ti, 'stomp');
+      ok(!d.trials().includes('1-2'), '技能试炼：踩死不计完成');
+      let trialOk = 0; let trialBad = 0;
+      for (let i = 0; i < 32; i++) { d.setLevel(i); const lv = d.level(i); const ts = d.enemies().filter((e) => e.trial); if (lv.world.endsWith('-4')) { if (ts.length) trialBad++; } else if (ts.length === 1) trialOk++; else trialBad++; }
+      ok(trialOk === 24 && trialBad === 0, `技能试炼覆盖 24/24 非城堡关（实际 ${trialOk}，异常 ${trialBad}）`);
+      v6.trials = trialOk;
+
+      // NG+：3 名精英 + 安全平台
+      d.grantAchv('all_clear'); d.startNgPlus(); d.god(true); d.setLevel(0); d.tick(2, false);
+      const ngEl = d.enemies().filter((e) => e.elite).length; const ngPl = d.platforms().length;
+      ok(ngEl === 3 && ngPl >= 1, `NG+ 1-1 有 3 名精英与安全移动平台（精英 ${ngEl} / 平台 ${ngPl}）`);
+      v6.ng = { elites: ngEl, plats: ngPl };
+
+      // 快照校验
+      d.showTitle(); d.start(); d.setLevel(0);
+      const snap = d.snapMake(); const badSnap = JSON.parse(JSON.stringify(snap)); badSnap.levelIndex = 5;
+      ok(d.snapValidate(snap, 0) && !d.snapValidate(snap, 1) && !d.snapValidate(badSnap, 0), '快照校验：绑定关卡编号，跨关/错关拒绝');
+
+      // Boss 二阶段新招表 & 单练命数
+      d.showTitle(); d.setSettings({ difficulty: 'hard' }); d.startBossPractice(1);
+      const prs = d.practiceState(); const bi2 = d.bossInfo();
+      ok(prs.lives === 2 && bi2.p2.length === 8 && bi2.moves.length === 8, 'Boss 单练沿用困难 2 命 + 8 个二阶段新招表');
+      v6.practiceLives = prs.lives;
+
+      // 覆盖层：档案/制作名单/完整排行榜/色弱无滤镜/单层滚动/弹窗隐藏触控
+      d.showTitle();
+      ok(click('#overlay [data-action="open-archive"]') && d.overlayKind() === 'archive' && document.querySelectorAll('#overlay .archive-cell').length === 32, '冒险档案 32 关明细');
+      ok(click('#overlay [data-action="open-credits"]') && d.overlayKind() === 'credits' && document.querySelector('#overlay').textContent.includes('pixelfx'), '制作名单覆盖层');
+      d.showTitle(); click('#overlay [data-action="open-practice"]');
+      ok(document.querySelectorAll('#overlay .practice-info > div').length === 8, 'Boss 单练显示 8 位 Boss 招式表');
+      d.showTitle(); d.setSettings({ touchUi: 'on', colorblind: true }); d.overlay('settings');
+      const modalCls = document.body.classList.contains('ui-modal'); const modalDisp = getComputedStyle(document.getElementById('touch')).display;
+      const spOv = getComputedStyle(document.querySelector('#overlay .set-panel')).overflowY;
+      d.start(); d.tick(2, false);
+      const playDisp = getComputedStyle(document.getElementById('touch')).display;
+      ok(modalCls && modalDisp === 'none' && playDisp !== 'none', '弹窗时隐藏触控键、开局恢复');
+      ok(getComputedStyle(document.getElementById('game')).filter === 'none' && spOv !== 'auto', '色弱不使用整屏滤镜 / 面板不嵌套滚动');
+      d.setSettings({ touchUi: 'auto', colorblind: false });
+      v6.extra = { lb: lbCount, archive: 32, modalDisp, playDisp };
+    } catch (e) { ok(false, '第六轮抽查异常：' + (e && e.message ? e.message : String(e))); }
+    data.v6 = v6;
   }
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
@@ -444,7 +504,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 13 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 14 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));
