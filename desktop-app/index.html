@@ -320,6 +320,15 @@
   @media (max-width: 380px) {
     .archive-grid { grid-template-columns: 1fr; }
   }
+  /* 第七轮：长弹窗悬浮返回（单层滚动内 sticky，始终可见）与单练/档案表格排版 */
+  .panel-back { position: sticky; bottom: 6px; align-self: flex-end; z-index: 45; margin: 2px 2px 0 0; font-family: inherit; font-weight: 800; font-size: 12px; letter-spacing: 1px; padding: 7px 14px; border-radius: 6px; border: 2px solid #8c96d8; background: rgba(14,18,44,.94); color: #fff; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.55); touch-action: manipulation; }
+  .panel-back:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.55); }
+  .lb-row.practice-row { flex-wrap: wrap; row-gap: 1px; }
+  .lb-row.practice-row b { flex-basis: 100%; margin-left: 0; text-align: right; font-size: 10px; color: #b9c4f2; }
+  @media (pointer: coarse), (max-width: 760px) {
+    .panel-back { bottom: calc(6px + env(safe-area-inset-bottom)); font-size: 13px; padding: 8px 14px; }
+  }
+
 </style>
 </head>
 <body>
@@ -2652,6 +2661,7 @@ runDifficulty = settings.difficulty;
 muted = !!settings.muted;
 function saveSettings() { try { localStorage.setItem('super-mario-classic-settings', JSON.stringify(settings)); } catch (err) {} }
 function applySettings() {
+  if (!runLocked) runDifficulty = settings.difficulty;
   if (masterGain) masterGain.gain.value = 0.7 * settings.volume;
   if (stageEl) stageEl.classList.toggle('no-crt', !settings.crt);
   document.body.classList.toggle('cb-mode', !!settings.colorblind);
@@ -2788,20 +2798,31 @@ try {
   }
 } catch (err) { speedrun = {}; }
 function saveSpeedrun() { try { localStorage.setItem('super-mario-classic-speedrun', JSON.stringify(speedrun)); } catch (err) {} }
-/* Boss 单练每个世界的最佳用时（本地记录，不计入排行榜/成就/速通/当前局存档） */
+/* Boss 单练每个世界 × 难度的最佳用时（本地记录，不计入排行榜/成就/速通/当前局存档） */
 let practiceBest = {};
 try {
   const raw = JSON.parse(localStorage.getItem('super-mario-classic-practice') || '{}');
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    for (let w = 1; w <= 8; w++) {
-      const r = raw[w] || raw[String(w)];
-      if (r && typeof r.ms === 'number' && Number.isFinite(r.ms) && r.ms > 0 && r.ms <= 86400000) practiceBest[String(w)] = { ms: Math.round(r.ms), date: String(r.date || '').slice(0, 32) };
+    for (const rawKey of Object.keys(raw)) {
+      const m = /^([1-8])(?:\|(easy|normal|hard))?$/.exec(rawKey);
+      if (!m) continue;
+      const r = raw[rawKey];
+      if (r && typeof r.ms === 'number' && Number.isFinite(r.ms) && r.ms > 0 && r.ms <= 86400000) {
+        const k = m[1] + '|' + (m[2] || 'normal');
+        const v = { ms: Math.round(r.ms), date: String(r.date || '').slice(0, 32) };
+        if (!practiceBest[k] || v.ms < practiceBest[k].ms) practiceBest[k] = v;
+      }
     }
   }
 } catch (err) { practiceBest = {}; }
-function savePracticeBest(world, ms) {
+function practiceKey(world, diff) {
+  const d = Object.prototype.hasOwnProperty.call(DIFF, diff) ? diff : 'normal';
+  return String(clamp(Math.floor(Number(world) || 1), 1, 8)) + '|' + d;
+}
+function practiceRec(world, diff) { return practiceBest[practiceKey(world, diff)] || null; }
+function savePracticeBest(world, ms, diff) {
   ms = Math.max(1, Math.min(86400000, Math.round(Number(ms) || 0)));
-  const k = String(clamp(Math.floor(Number(world) || 1), 1, 8));
+  const k = practiceKey(world, diff);
   const prev = practiceBest[k];
   if (!prev || ms < prev.ms) {
     let date = '';
@@ -2812,11 +2833,9 @@ function savePracticeBest(world, ms) {
   }
   return false;
 }
-function fmtMsShort(ms) {
-  if (!(ms >= 0)) return '--:--';
-  const total = Math.floor(ms / 1000);
-  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
-}
+const PRACTICE_FORM_NAMES = { fire: '火焰', ice: '寒冰', thunder: '雷电', boom: '回旋镖' };
+let practiceForm = 'fire';
+let trialRespawns = [];
 function fmtRta(ms) {
   if (!(ms >= 0)) return '--:--.--';
   const total = Math.floor(ms);
@@ -2840,10 +2859,10 @@ function recordSpeedrun(world, ms) {
 let runStats = { damaged: false, coinsTotal: 0 };
 function levelClearRewards() {
   const w = LEVEL_LIST[levelIndex].world;
-  if (!bossRush) {
-    markCleared(w);
-    unlockLevel(levelIndex + 1);
-  }
+  /* BOSS RUSH 连战不写剧情进度、档案与剧情向成就；只有连战本身的奖励在 stepAfterFlag 发放 */
+  if (bossRush) return;
+  markCleared(w);
+  unlockLevel(levelIndex + 1);
   unlockAchv('first_clear');
   if (w === '1-4') unlockAchv('w1');
   if (w === '3-3') unlockAchv('deepsea');
@@ -2851,11 +2870,11 @@ function levelClearRewards() {
   if (!runStats.damaged) unlockAchv('no_damage');
   if (runDifficulty === 'hard') unlockAchv('hard');
   if (score >= 20000) unlockAchv('score20k');
-  if (!bossRush && LEVEL_LIST.every((lv) => progress.cleared.includes(lv.world))) unlockAchv('all_clear');
-  if (!bossRush && !bossPractice) {
+  if (LEVEL_LIST.every((lv) => progress.cleared.includes(lv.world))) unlockAchv('all_clear');
+  if (!bossPractice && w === '8-4') {
     profile.clears = Math.min(999999, (profile.clears | 0) + 1);
     saveProfile();
-    if (ngPlus && w === '8-4') unlockAchv('ngplus_clear');
+    if (ngPlus) unlockAchv('ngplus_clear');
   }
 }
 
@@ -2932,6 +2951,15 @@ function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
     boss.world = boss.variant + 1;
     enemies = enemies.concat([boss]);
   }
+  /* Boss 单练 / BOSS RUSH：直达竞技场（不跑整座城堡，也不带沿途小怪） */
+  const arenaEntry = bossPractice || bossRush;
+  if (arenaEntry) {
+    enemies = enemies.filter((e) => e.type === 'bowser');
+    lv.firebars = (lv.firebars || []).filter((f) => (f.cx || 0) >= 185 && (f.cx || 0) <= 201);
+    lv.springs = (lv.springs || []).filter((s) => s.x >= 185 && s.x <= 201);
+    lv.platforms = (lv.platforms || []).filter((pl) => { const px = pl.x0 !== undefined ? pl.x0 : pl.x; return px >= 180 * TILE; });
+  }
+  enemies.forEach((e) => { if (e.trial && !e.trialOrigin) e.trialOrigin = trialOriginOf(e); });
   firebars = (lv.firebars || []).map((f) => ({
     cx: f.cx * TILE, cy: f.cy * TILE, n: f.n || 5, speed: f.speed || 0.02,
     phase: f.phase || 0, dir: f.dir || 1, angle: f.phase || 0,
@@ -2946,10 +2974,10 @@ function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
   fxList = []; shakeT = 0; shakeMag = 0; flashT = 0;
   flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
   pendingFireworks = 0; fireworksLeft = 0; fireworkTimer = 0;
-  if (!keepRunStats) { speedrunValid = true; runStats.damaged = false; }
-  vine = null; rtaFrames = 0;
+  if (!keepRunStats) { speedrunValid = true; runStats.damaged = false; rtaFrames = 0; }
+  vine = null; trialRespawns = [];
   inBonusRoom = false; bonusSnapshot = null; usedPipes = new Set(); bonusVisits = 0; pipeCooldown = 0;
-  const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
+  const startPx = arenaEntry ? 186 * TILE : (fromCheckpoint ? checkpoint * TILE : 2 * TILE);
   player = makePlayer(startPx);
   if (carryForms) {
     player.formLv = carryForms.lv; player.formCharge = carryForms.ch;
@@ -2960,7 +2988,17 @@ function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
     player.atkLv = carryAtkLv; player.atkCharge = carryAtkCharge;
     player.formLv[carry] = carryAtkLv; player.formCharge[carry] = carryAtkCharge;
   }
-  camera.x = clamp(startPx - 96, 0, MAX_CAM_X);
+  /* 直达竞技场的模式若没有攻击形态，则按单练选择 / BOSS RUSH 固定火焰直接给 Lv.5 形态 */
+  if (arenaEntry && !ATK_DEFS[player.power]) {
+    const f = (bossPractice && ATK_DEFS[practiceForm]) ? practiceForm : 'fire';
+    player.power = f; player.h = 28; player.y = GROUND_Y - 28;
+    player.atkLv = 5; player.atkCharge = 0;
+    if (!player.formLv) player.formLv = { fire: 1, ice: 1, thunder: 1, boom: 1 };
+    if (!player.formCharge) player.formCharge = { fire: 0, ice: 0, thunder: 0, boom: 0 };
+    player.formLv[f] = Math.max(player.formLv[f] || 1, 5);
+    player.formCharge[f] = 0;
+  }
+  camera.x = arenaEntry ? 186 * TILE - 12 : clamp(startPx - 96, 0, MAX_CAM_X);
   timeLeft = Math.round((lv.time || 400) * DIFF[runDifficulty].timeMul); timeBonus = 0; combo = 0;
   paused = false; mode = 'play';
   resetInput();
@@ -2998,7 +3036,7 @@ function startBossRush() {
   bossRush = true; ngPlus = false; bossRushFrames = 0;
   startNewRun(3, true);
   bossRushFrames = 0;
-  showToast('BOSS RUSH：连续挑战 8 场库巴；每击破 1 场补给 +1 命与 1 格充能，最佳用时按 8 场全程计时！');
+  showToast('BOSS RUSH：火焰 Lv.5 开局直达 8 个世界库巴竞技场；每击破 1 场补给 +1 命与 1 格充能，最佳用时按 8 场全程计时！');
 }
 function startNgPlus() {
   if (!hasAchv('all_clear')) { showToast('通关全部 32 关后解锁二周目'); return; }
@@ -3015,11 +3053,12 @@ function startBossPractice(w) {
   runDifficulty = settings.difficulty; runLocked = true;
   levelIndex = (worldNo - 1) * 4 + 3;
   score = 0; coins = 0; lives = DIFF[runDifficulty].lives; checkpoint = 0; runRecorded = true;
-  runStats = { damaged: true, coinsTotal: 0 }; speedrunValid = false;
+  runStats = { damaged: true, coinsTotal: 0 }; speedrunValid = false; rtaFrames = 0;
   tutorialSeen = new Set();
   resetLevel(false, false, true);
   const diffNames = { easy: '简单', normal: '普通', hard: '困难' };
-  showToast('Boss 单练 ' + LEVEL_LIST[levelIndex].world + ' ' + BOSS_TAGS[worldNo - 1] + ' · ' + (diffNames[runDifficulty] || runDifficulty) + ' ' + lives + ' 命（不计排行榜/成就/速通/存档）');
+  const formName = PRACTICE_FORM_NAMES[ATK_DEFS[practiceForm] ? practiceForm : 'fire'] || '火焰';
+  showToast('Boss 单练 ' + LEVEL_LIST[levelIndex].world + ' ' + BOSS_TAGS[worldNo - 1] + ' · ' + (diffNames[runDifficulty] || runDifficulty) + ' ' + lives + ' 命 · ' + formName + ' Lv.5 直达竞技场（不计排行榜/成就/速通/存档）');
 }
 function startNextLevel() {
   if (bossRush) {
@@ -4550,6 +4589,39 @@ function completeTrial(e) {
     addPopup(cx, cy - 24, '试炼已达成');
   }
 }
+function trialOriginOf(e) {
+  const o = { x: e.x / TILE, y: (e.baseY !== undefined ? e.baseY : e.y) / TILE };
+  if (e.minX !== undefined) o.min = e.minX / TILE;
+  if (e.maxX !== undefined) o.max = e.maxX / TILE;
+  return o;
+}
+function trialSpecFrom(e) {
+  const o = e.trialOrigin || trialOriginOf(e);
+  const spec = { t: e.type, x: o.x };
+  if (e.type === 'flykoopa' || e.type === 'squid') {
+    spec.y = o.y;
+    spec.min = o.min !== undefined ? o.min : Math.max(4, o.x - 4);
+    spec.max = o.max !== undefined ? o.max : Math.min(190, o.x + 4);
+  }
+  return spec;
+}
+/* 试炼目标被踩死/非技能击杀后约 90 帧（1.5 秒）在原本位置重生，避免一条命内永久失败 */
+function updateTrialRespawns() {
+  if (inBonusRoom || !trialRespawns.length) return;
+  for (const tr of trialRespawns) tr.timer--;
+  const ready = trialRespawns.filter((tr) => tr.timer <= 0);
+  if (!ready.length) return;
+  trialRespawns = trialRespawns.filter((tr) => tr.timer > 0);
+  for (const tr of ready) {
+    const ne = makeEnemies([tr.spec], [])[0];
+    if (!ne) continue;
+    ne.trial = true;
+    ne.trialOrigin = Object.assign({}, tr.spec);
+    ne.active = true;
+    enemies.push(ne);
+    addPopup(ne.x + ne.w / 2, ne.y - 18, '试炼目标重生');
+  }
+}
 function defeatEnemy(e, dir, pts, source) {
   if (e.dead || e.state === 'flip' || e.state === 'squish') return;
   e.state = 'flip'; e.vy = -5.2; e.vx = (dir || 0.8) * 0.8; e.timer = 0;
@@ -4557,8 +4629,13 @@ function defeatEnemy(e, dir, pts, source) {
   if (e.type === 'hammer') unlockAchv('hammer');
   if (e.elite) noteEliteKill(e);
   if (e.trial) {
+    const tw = LEVEL_LIST[clamp(levelIndex, 0, LEVEL_LIST.length - 1)].world;
     if (source === 'skill') completeTrial(e);
-    else if (!trials.includes(LEVEL_LIST[clamp(levelIndex, 0, LEVEL_LIST.length - 1)].world)) addPopup(e.x + e.w / 2, e.y - 18, '试炼需用技能');
+    else if (!trials.includes(tw)) {
+      addPopup(e.x + e.w / 2, e.y - 18, '试炼需用技能 · 目标重生');
+      trialRespawns.push({ timer: 90, spec: trialSpecFrom(e) });
+      e.trial = false;
+    }
   }
   sfx.kick();
 }
@@ -4570,7 +4647,7 @@ function makeBowser(b) {
     minX: b.minX * TILE, maxX: b.maxX * TILE, hp: 5, maxHp: 5, state: 'boss', timer: 0,
     flash: 0, fireCd: 70, jumpCd: 120, active: false, dead: false, flipDir: -1, grounded: true,
     variant: 0, world: 1, wasGrounded: true,
-    tele: 0, pending: null, dashT: 0, dashDir: -1, dashCd: 90, rainCd: 140, slamPending: false, stage: 0,
+    tele: 0, pending: null, dashT: 0, dashDir: -1, dashCd: 90, rainCd: 140, slamPending: false, stage: 0, alt: 0,
   };
 }
 const BOSS_TAGS = ['库巴', '沙暴库巴', '深海库巴', '巨力库巴', '天空库巴', '寒冰库巴', '铁壁库巴', '终极库巴'];
@@ -4654,6 +4731,8 @@ function executeBossAttack(e, kind, v, phase2, phase3) {
   } else if (kind === 'slam') {
     e.vy = -(8.4 + (phase3 ? 1.0 : 0)); e.grounded = false; e.slamPending = true;
     e.jumpCd = Math.max(70, 150 - v * 5 - (phase2 ? 30 : 0));
+    /* 震地也必须进入冷却：否则 fireCd 分支会在同一帧立刻再次前摇，空中无限重置速度 */
+    e.fireCd = Math.max(46, Math.round((88 - v * 4 - (phase2 ? 16 : 0)) * DIFF[runDifficulty].bossCd) + Math.floor(Math.random() * 10));
   } else if (kind === 'rain') {
     const n = 3 + addBossShots + (phase2 ? 2 : 0);
     const baseX = clamp(player.x + player.w / 2, 188 * TILE, 198 * TILE);
@@ -4761,18 +4840,20 @@ function updateBowser(e) {
   }
 
   e.fireCd -= 1;
-  if (e.fireCd <= 0 && !e.tele && e.dashT <= 0 && Math.abs(dx) < 270) {
+  if (e.fireCd <= 0 && !e.tele && e.dashT <= 0 && e.grounded && Math.abs(dx) < 270) {
     if (v === 0) {
       if (phase2) {
-        if (e.timer % 2 === 0) bossTelegraph(e, 'fan3', 15, '三向火预警!');
+        if ((e.alt | 0) === 0) bossTelegraph(e, 'fan3', 15, '三向火预警!');
         else bossTelegraph(e, 'fire1', 16, '双火预警!');
+        e.alt = (e.alt | 0) ^ 1;
       } else bossTelegraph(e, 'fire1', 16, '火球预警!');
     }
     else if (v === 1) bossTelegraph(e, 'fire3', 15, '三连火预警!');
     else if (v === 2) {
       if (phase2) {
-        if (e.timer % 2 === 0) bossTelegraph(e, 'tide', 18, '潮涌预警!');
+        if ((e.alt | 0) === 0) bossTelegraph(e, 'tide', 18, '潮涌预警!');
         else bossTelegraph(e, 'fire3', 16, '扇形水焰预警!');
+        e.alt = (e.alt | 0) ^ 1;
       } else bossTelegraph(e, 'fire3', 16, '扇形水焰预警!');
     }
     else if (v === 3) {
@@ -4782,19 +4863,29 @@ function updateBowser(e) {
     else if (v === 4) bossTelegraph(e, 'fan5', 16, '追踪焰预警!');
     else if (v === 5) {
       if (phase2) {
-        if (e.timer % 2 === 0) bossTelegraph(e, 'frostRing', 18, '冰环预警!');
+        if ((e.alt | 0) === 0) bossTelegraph(e, 'frostRing', 18, '冰环预警!');
         else bossTelegraph(e, 'ice', 17, '寒冰弹幕预警!');
+        e.alt = (e.alt | 0) ^ 1;
       } else bossTelegraph(e, 'ice', 17, '寒冰弹幕预警!');
     }
     else if (v === 6) {
       if (phase2) {
-        if (e.timer % 2 === 0) bossTelegraph(e, 'radial', 18, '环爆预警!');
+        if ((e.alt | 0) === 0) bossTelegraph(e, 'radial', 18, '环爆预警!');
         else bossTelegraph(e, 'fan5', 16, '铁壁齐射预警!');
-      } else bossTelegraph(e, (e.timer % 2 === 0 ? 'radial' : 'fire3'), 18, '环爆预警!');
+        e.alt = (e.alt | 0) ^ 1;
+      } else {
+        if ((e.alt | 0) === 0) bossTelegraph(e, 'radial', 18, '环爆预警!');
+        else bossTelegraph(e, 'fire3', 15, '三连火预警!');
+        e.alt = (e.alt | 0) ^ 1;
+      }
     }
     else if (!phase2) bossTelegraph(e, 'fire3', 15, '三连火预警!');
     else if (!phase3) bossTelegraph(e, 'fan5', 15, '五连火预警!');
-    else bossTelegraph(e, (e.timer % 2 === 0 ? 'radial' : 'fan5'), 14, '终章狂暴!');
+    else {
+      if ((e.alt | 0) === 0) bossTelegraph(e, 'radial', 14, '终章狂暴!');
+      else bossTelegraph(e, 'fan5', 14, '终章狂暴!');
+      e.alt = (e.alt | 0) ^ 1;
+    }
   }
   /* 天空库巴追踪焰：每 3 发带追踪 */
   if (e.flash > 0) e.flash--;
@@ -4898,6 +4989,13 @@ function activateEnemies() {
 function updateEnemies() {
   for (const e of enemies) {
     if (e.dead || !e.active) continue;
+    /* 地面试炼目标围绕原点 ±3 格巡逻，掉坑/被甩出屏外会自动拉回，不再“漏掉即失败” */
+    if (e.trial && e.state === 'walk' && e.trialOrigin) {
+      const cx0 = e.trialOrigin.x * TILE, r = 3 * TILE;
+      if (e.x < cx0 - r) { e.x = cx0 - r; e.vx = Math.abs(e.vx || 0.65); }
+      else if (e.x > cx0 + r) { e.x = cx0 + r; e.vx = -Math.abs(e.vx || 0.65); }
+      if (e.y > VIEW_H + 12) { e.x = cx0; e.y = GROUND_Y - e.h; e.vx = (e.vx >= 0 ? -0.65 : 0.65); e.vy = 0; }
+    }
     if (e.type === 'bowser') {
       if (e.state === 'boss') {
         updateBowser(e);
@@ -5059,7 +5157,7 @@ function updateEnemies() {
       e.hopT = (e.hopT || 0) + 1;
       if (grounded2 && e.hopT >= 64) { e.vy = -5.4; e.hopT = 0; }
     }
-    if (e.y > VIEW_H + 40 || e.x + e.w < camera.x - 64) e.dead = true;
+    if (!e.trial && (e.y > VIEW_H + 40 || e.x + e.w < camera.x - 64)) e.dead = true;
   }
   /* 滑行的龟壳撞飞其他敌人 */
   for (const a of enemies) {
@@ -5295,10 +5393,10 @@ function stepAfterFlag() {
     if (clearTimer === clearWait && !clearShown) {
       clearShown = true;
       if (bossPractice) {
-        /* Boss 单练：跳过关卡奖励、成就、最佳用时、排行榜与存档记录 */
+        /* Boss 单练：跳过关卡奖励、成就、最佳用时、排行榜与存档记录；最佳用时按世界 × 难度记录 */
         const pms = Math.max(1, Math.round(rtaFrames * 1000 / 60));
-        const pNew = savePracticeBest(bossPracticeWorld, pms);
-        const pRec = practiceBest[String(bossPracticeWorld)];
+        const pNew = savePracticeBest(bossPracticeWorld, pms, runDifficulty);
+        const pRec = practiceRec(bossPracticeWorld, runDifficulty);
         setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: pms, rtaBest: pRec ? pRec.ms : undefined, rtaNew: pNew, fireworks: 0, bossReward: '', practice: true });
         return;
       }
@@ -5373,6 +5471,14 @@ function updateAmbient() {
   for (const s of springs) if (s.t > 0) s.t--;
   for (const it of items) if (!it.dead) updateItem(it);
   items = items.filter((it) => !it.dead);
+  /* 试炼目标因落坑/出屏/其它原因被直接标记 dead 时，也进入 90 帧重生队列 */
+  for (const e of enemies) {
+    if (!e.dead || !e.trial) continue;
+    const tw = LEVEL_LIST[clamp(levelIndex, 0, LEVEL_LIST.length - 1)].world;
+    if (trials.includes(tw)) { e.trial = false; continue; }
+    trialRespawns.push({ timer: 90, spec: trialSpecFrom(e) });
+    e.trial = false;
+  }
   enemies = enemies.filter((e) => !e.dead);
 }
 
@@ -5445,6 +5551,7 @@ function step() {
   stepPlayer();
   if (mode !== 'play') return;
   updateTutorial();
+  updateTrialRespawns();
 
   updateFirebars();
   if (mode !== 'play') return;
@@ -6027,21 +6134,39 @@ function drawEnemy(g, e, camX) {
   } else {
     _drawEnemy(g, e, camX);
   }
-  /* 试炼/精英标记与色弱字母徽标：只画在已激活且可见的敌人身上 */
+  /* 试炼/精英标记、色弱字母徽标与血条自下而上分层排布，互不遮挡 */
   const visible = e.active && !e.dead && e.state !== 'flip' && e.state !== 'squish' && !(e.type === 'piranha' && !piranhaExposed(e));
+  const hasHpBar = e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp && e.state !== 'flip' && e.state !== 'squish' && !e.dead;
+  const mx = Math.round(e.x + e.w / 2 - camX);
+  let stackBottom = Math.round(e.y) - (hasHpBar ? 10 : 1);
+  let tagPos = null, trialPos = null, elitePos = null;
   if (visible) {
-    const mx = Math.round(e.x + e.w / 2 - camX), my = Math.round(e.y - 10);
-    if (e.trial) drawTrialMark(g, mx, my);
-    if (e.elite) drawEliteMark(g, mx, my - (e.trial ? 7 : 0));
     if (settings.colorblind) {
+      const cy = stackBottom - 6;
+      tagPos = { cx: Math.round(e.x + e.w - 1 - camX), cy };
+      stackBottom = cy - 6;
+    }
+    if (e.elite) {
+      const ey = stackBottom - 7;
+      elitePos = { cx: mx, y: ey };
+      stackBottom = ey - 3;
+    }
+    if (e.trial) {
+      const ty = stackBottom - 8;
+      trialPos = { cx: mx, cy: ty };
+      stackBottom = ty - 7;
+    }
+    if (trialPos) drawTrialMark(g, trialPos.cx, trialPos.cy);
+    if (elitePos) drawEliteMark(g, elitePos.cx, elitePos.y);
+    if (tagPos) {
       const tagCh = CB_ENEMY_TAG[e.type] || '?';
-      drawCbTag(g, tagCh, Math.round(e.x + e.w - 1 - camX), Math.round(e.y - 9), 7, '#FFFFFF', '#000000');
+      drawCbTag(g, tagCh, tagPos.cx, tagPos.cy, 7, '#FFFFFF', '#000000');
     }
   }
   /* 受伤血条：技能多段命中时显示剩余血量，踩踏/冰冻不显示 */
-  if (e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp && e.state !== 'flip' && e.state !== 'squish' && !e.dead) {
+  if (hasHpBar) {
     const bw = Math.max(14, Math.round(e.w));
-    const bx = Math.round(e.x + e.w / 2 - bw / 2 - camX), by = Math.round(e.y - 7);
+    const bx = Math.round(e.x + e.w / 2 - bw / 2 - camX), by = Math.round(e.y) - 8;
     if (settings.colorblind) drawCbHpBar(g, bx, by, bw, e.hp, e.maxHp);
     else {
       px(g, bx - 1, by - 1, bw + 2, 4, '#000000');
@@ -6521,7 +6646,9 @@ function drawHUD(g) {
     if (TRIAL_WORLDS.includes(tw)) {
       const done = trials.includes(tw);
       const aliveTrial = enemies.some((e) => e.trial && !e.dead && e.state !== 'flip' && e.state !== 'squish');
+      const pendingTrial = trialRespawns.length > 0;
       if (done) drawText(g, 'TRIAL OK', VIEW_W - 9 * 8 - 6, 24, '#7dff9a', '#000000');
+      else if (pendingTrial) drawText(g, 'TRIAL RETRY', VIEW_W - 11 * 8 - 6, 24, Math.floor(gameTime / 10) % 2 ? '#fcd800' : '#ffffff', '#000000');
       else if (aliveTrial) drawText(g, 'TRIAL 0/1', VIEW_W - 9 * 8 - 6, 24, Math.floor(gameTime / 20) % 2 ? '#fcd800' : '#ffffff', '#000000');
       else drawText(g, 'TRIAL --', VIEW_W - 8 * 8 - 6, 24, '#ff8a8a', '#000000');
     }
@@ -6691,10 +6818,14 @@ function sanitizeSaveEntry(k, raw) {
   if (k === 'super-mario-classic-practice') {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const out = {};
-    for (let w = 1; w <= 8; w++) {
-      const r = v[String(w)];
+    for (const rawKey of Object.keys(v)) {
+      const m = /^([1-8])(?:\|(easy|normal|hard))?$/.exec(rawKey);
+      if (!m) continue;
+      const r = v[rawKey];
       if (r && typeof r.ms === 'number' && Number.isFinite(r.ms) && r.ms > 0 && r.ms <= 86400000) {
-        out[String(w)] = { ms: Math.max(1, Math.round(r.ms)), date: String(r.date || '').slice(0, 32) };
+        const nk = m[1] + '|' + (m[2] || 'normal');
+        const rec = { ms: Math.max(1, Math.round(r.ms)), date: String(r.date || '').slice(0, 32) };
+        if (!out[nk] || rec.ms < out[nk].ms) out[nk] = rec;
       }
     }
     return JSON.stringify(out);
@@ -6777,6 +6908,11 @@ function ngLeaderboardHtml(limit = 3) {
   return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 TOP ' + Math.min(lim, board.length) + '</div>' + rows + '</div>';
 }
 
+const PANEL_BACK_MAP = {
+  settings: ['close-settings', '← 返回'], achv: ['close-achv', '← 返回'], help: ['close-help', '← 返回'],
+  leaderboard: ['close-leaderboard', '← 返回'], archive: ['close-archive', '← 返回标题'], credits: ['close-credits', '← 返回'],
+  practice: ['back-title', '← 返回标题'], warp: ['warp-cancel', '← 返回'],
+};
 function setOverlay(kind, data = {}) {
   const prevKind = overlayKind;
   overlayKind = kind || null;
@@ -6793,12 +6929,13 @@ function setOverlay(kind, data = {}) {
     const trialSet = new Set(trials);
     const lvBtns = LEVEL_LIST.map((lv, i) => {
       const un = isUnlocked(i), done = progress.cleared.includes(lv.world);
+      const hasTrial = TRIAL_WORLDS.includes(lv.world);
       const meta = [];
       if (SECRET_EXIT_LEVELS.has(i)) meta.push('★');
-      if (trialSet.has(lv.world)) meta.push('试');
-      if (speedrun[lv.world]) meta.push(fmtMsShort(speedrun[lv.world].ms));
+      if (hasTrial && trialSet.has(lv.world)) meta.push('试');
+      if (speedrun[lv.world]) meta.push(fmtRta(speedrun[lv.world].ms));
       const metaHtml = meta.length ? '<em class="lv-meta">' + meta.join(' ') + '</em>' : '';
-      const tipTxt = lv.world + ' ' + lv.name + (done ? ' · 已通关' : '') + (speedrun[lv.world] ? ' · 速通最佳 ' + fmtRta(speedrun[lv.world].ms) : '') + (trialSet.has(lv.world) ? ' · 技能试炼✓' : ' · 技能试炼未完成') + (SECRET_EXIT_LEVELS.has(i) ? ' · ★藏有隐藏藤蔓' : '');
+      const tipTxt = lv.world + ' ' + lv.name + (done ? ' · 已通关' : '') + (speedrun[lv.world] ? ' · 速通最佳 ' + fmtRta(speedrun[lv.world].ms) : '') + (hasTrial ? (trialSet.has(lv.world) ? ' · 技能试炼✓' : ' · 技能试炼未完成') : ' · 城堡关无技能试炼') + (SECRET_EXIT_LEVELS.has(i) ? ' · ★藏有隐藏藤蔓' : '');
       return '<button class="level-btn' + (un ? '' : ' locked') + (done ? ' done' : '') + '" data-action="' + (un ? 'start' : 'locked') + '" data-level="' + i + '" title="' + tipTxt + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span>' + metaHtml + '</button>';
     }).join('');
     const contIdx = clamp(progress.unlocked, 0, LEVEL_LIST.length - 1);
@@ -6892,7 +7029,7 @@ function setOverlay(kind, data = {}) {
       '<h2 class="panel-title">玩法说明</h2>' +
       '<div class="story-box" style="max-width:min(540px,92vw);font-size:12.5px;line-height:1.7">' +
       '<div><b>操作</b>：' + keyLabel(firstKey('left')) + '/' + keyLabel(firstKey('right')) + ' 移动 · ' + keyLabel(firstKey('down')) + ' 下蹲/进水管 · ' + keyLabel(firstKey('jump')) + ' 跳跃 · ' + keyLabel(firstKey('run')) + ' 加速并发射攻击 · ' + keyLabel(firstKey('pause')) + ' 暂停（Esc 固定为菜单返回/暂停）· ' + keyLabel(firstKey('mute')) + ' 静音 · ' + keyLabel(firstKey('dev')) + ' 开发者模式。设置内可给键盘改键（含暂停/静音/开发者），Esc/Enter 固定为菜单返回/确认；手柄 A 确认、B 返回，方向键/左摇杆导航全菜单；触屏支持 ◀ ▶ ▼ + 跑/跳互换。</div>' +
-      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能与额外分数，重甲/空中敌人双倍充能。除城堡外 24 关各有 1 个技能试炼目标（头顶金色菱形，按世界分级：飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），必须用技能击杀：首次完成 +500 分与 1 格充能，HUD 右上角显示 TRIAL 0/1 → OK；踩死或漏掉显示 TRIAL --，不计完成。集齐 24 个解锁「试炼大师」。</div>' +
+      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能与额外分数，重甲/空中敌人双倍充能。除城堡外 24 关各有 1 个技能试炼目标（头顶金色菱形，按世界分级：飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），必须用技能击杀：首次完成 +500 分与 1 格充能，HUD 右上角显示 TRIAL 0/1 → OK；若被踩死/非技能击杀，目标约 1.5 秒后在原地重生（HUD 显示 TRIAL RETRY），可再次用技能击杀，完成前不计。集齐 24 个解锁「试炼大师」。</div>' +
       '<div><b>四形态独立成长</b>：火焰/冰冻/雷电/回旋镖各自保存等级与充能，换形态读取各自进度；同色花充能升 1 级（Lv.1→9 共需 2/2/2/2/3/3/3/4 朵），达到世界上限后多余花可储存充能（最多 +2 溢出），满溢转分数。切换形态不再跳级追赶：若目标形态落后最高形态 2 级以上，只补 1 格充能，不清空原有充能。</div>' +
       '<div><b>世界等级上限</b>：世界 1 即可升到 Lv.4，每过一个世界 +1，世界 7 解锁 Lv.9；受击/阵亡只降 1 级并保留形态（充能清零），Lv.1 再受击/阵亡才退回小马里奥。</div>' +
       '<div><b>32 关与秘密路线</b>：8 套基础骨架 + 每关独立 Remix 布局与砖块元素 + 每世界专属机关（W2/W5/天空 上升气流、W4/冰封 弹簧、W7/W8 火棒+炮台、城堡竞技场宽平台+各世界专属竞技场机关）；1-1、2-1、5-1、7-1 藏有 V 藤蔓砖进入 Warp Zone 跳关（标题关卡格标 ★）。NG+ 在最大安全断崖上架 1 块全摆动范围避开砖块/火棒/弹簧/炮台的移动平台，上方放 3 枚金币，并追加 3 名紫金皇冠精英（+2 血、+12% 速，技能击杀额外 +150 分与 1 格充能；累计 20 杀解锁「精英猎手」），不是单纯加数值。</div>' +
@@ -6945,33 +7082,37 @@ function setOverlay(kind, data = {}) {
     const sumMs = LEVEL_LIST.reduce((acc, lv) => acc + (speedrun[lv.world] ? speedrun[lv.world].ms : 0), 0);
     const trialSet = new Set(trials);
     const cells = LEVEL_LIST.map((lv, i) => {
-      const idx = i, rec = speedrun[lv.world], okT = trialSet.has(lv.world), done = progress.cleared.includes(lv.world);
+      const idx = i, rec = speedrun[lv.world], okT = trialSet.has(lv.world), done = progress.cleared.includes(lv.world), hasTrial = TRIAL_WORLDS.includes(lv.world);
       return '<div class="archive-cell' + (done ? ' done' : '') + '"><span><b>' + lv.world + '</b> ' + lv.name + '</span><span>' +
         '<span class="' + (done ? 'ok' : 'miss') + '">' + (done ? '✓通关' : '—') + '</span> ' +
-        '<span>' + (rec ? fmtMsShort(rec.ms) : '--:--') + '</span> ' +
-        '<span class="trial">' + (okT ? '试✓' : '试·') + '</span>' +
+        '<span>' + (rec ? fmtRta(rec.ms) : '--:--.--') + '</span> ' +
+        '<span class="trial">' + (!hasTrial ? '—' : (okT ? '试✓' : '试·')) + '</span>' +
         (SECRET_EXIT_LEVELS.has(idx) ? ' <span class="sec">★</span>' : '') +
         '</span></div>';
     }).join('');
     const practiceRows = Array.from({ length: 8 }, (_, i) => {
-      const w = i + 1, rec = practiceBest[String(w)];
-      return '<div class="lb-row"><span class="lb-rank">' + w + '</span><span class="lb-world">' + LEVEL_LIST[i * 4 + 3].world + ' ' + BOSS_TAGS[i] + '</span><b>' + (rec ? fmtMsShort(rec.ms) : '未记录') + '</b></div>';
+      const w = i + 1;
+      const diffs = ['easy', 'normal', 'hard'].map((dk) => {
+        const rec = practiceRec(w, dk);
+        return DIFF[dk].label.charAt(0) + ' ' + (rec ? fmtRta(rec.ms) : '—');
+      }).join(' · ');
+      return '<div class="lb-row practice-row"><span class="lb-rank">' + w + '</span><span class="lb-world">' + LEVEL_LIST[i * 4 + 3].world + ' ' + BOSS_TAGS[i] + '</span><b>' + diffs + '</b></div>';
     }).join('');
     html = '<div class="panel archive-panel">' +
       '<div class="kicker">ADVENTURE ARCHIVE</div>' +
       '<h2 class="panel-title gold">冒险档案</h2>' +
       '<div class="stats">' +
       '<div><span>通关进度</span><b>' + progress.cleared.length + ' / 32 关</b></div>' +
-      '<div><span>累计通关次数</span><b>' + profile.clears + '</b></div>' +
+      '<div><span>完整通关次数（8-4）</span><b>' + profile.clears + '</b></div>' +
       '<div><span>累计阵亡次数</span><b>' + profile.deaths + '</b></div>' +
       '<div><span>击败二周目精英</span><b>' + profile.eliteKills + '</b></div>' +
       '<div><span>技能试炼</span><b>' + trials.length + ' / ' + TRIAL_WORLDS.length + '</b></div>' +
       '<div><span>成就</span><b>' + achv.unlocked.length + ' / ' + ACHV_DEFS.length + '</b></div>' +
-      '<div><span>单关速通记录</span><b>' + recCount + ' / 32' + (recCount ? ' · 合计 ' + fmtMsShort(sumMs) : '') + '</b></div>' +
+      '<div><span>单关速通记录</span><b>' + recCount + ' / 32' + (recCount ? ' · 合计 ' + fmtRta(sumMs) : '') + '</b></div>' +
       '<div><span>BOSS RUSH 最佳</span><b>' + (bossRushBest ? fmtRta(bossRushBest.ms) : '未通关') + '</b></div>' +
       '</div>' +
-      '<div class="leaderboard"><div class="lb-title">Boss 单练最佳用时</div>' + practiceRows + '</div>' +
-      '<div class="lb-title">32 关冒险明细（✓通关 · 试✓技能试炼 · ★隐藏藤蔓）</div>' +
+      '<div class="leaderboard"><div class="lb-title">Boss 单练最佳用时（简 / 普 / 困）</div>' + practiceRows + '</div>' +
+      '<div class="lb-title">32 关冒险明细（✓通关 · 试✓技能试炼 · —无试炼 · ★隐藏藤蔓）</div>' +
       '<div class="archive-grid">' + cells + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="close-archive" type="button">返回标题</button>' +
@@ -7008,7 +7149,7 @@ function setOverlay(kind, data = {}) {
         '<div><span>最佳单练</span><b class="rta-best">' + fmtRta(data.rtaBest || data.rtaMs) + (data.rtaNew ? '  新纪录' : '') + '</b></div>' +
         '<div class="total"><span>总分</span><b>' + pad(data.total, 6) + '</b></div>' +
         '</div>' +
-        '<div class="story-box">Boss 单练完成！本模式沿用当前难度的命数与 Boss 强度，记录单练最佳用时，但不计入排行榜、成就、速通最佳与当前局存档，可反复挑任意世界库巴练习。</div>' +
+        '<div class="story-box">Boss 单练完成！本模式从竞技场入口直达 Boss，沿用当前难度的命数与 Boss 强度，按世界 × 难度记录单练最佳用时，但不计入排行榜、成就、速通最佳与当前局存档，可反复挑任意世界库巴练习。</div>' +
         '<div class="btn-row">' +
         '<button class="btn" data-action="practice-again" type="button">再练一次</button>' +
         '<button class="btn ghost" data-action="back-title" type="button">返回标题</button>' +
@@ -7052,19 +7193,24 @@ function setOverlay(kind, data = {}) {
       '</div>';
     }
   } else if (kind === 'practice') {
-    const pDiff = DIFF[runDifficulty] || DIFF.normal;
+    const pDiffKey = Object.prototype.hasOwnProperty.call(DIFF, settings.difficulty) ? settings.difficulty : 'normal';
+    const pDiff = DIFF[pDiffKey] || DIFF.normal;
+    const pForm = ATK_DEFS[practiceForm] ? practiceForm : 'fire';
+    const formSeg = '<div class="seg">' + [['fire', '火焰'], ['ice', '寒冰'], ['thunder', '雷电'], ['boom', '回旋镖']].map(([v, lab]) =>
+      '<button class="seg-btn' + (pForm === v ? ' on' : '') + '" data-action="practice-form" data-val="' + v + '" type="button">' + lab + '</button>').join('') + '</div>';
     const btns = Array.from({ length: 8 }, (_, i) => {
-      const w = i + 1, lv = LEVEL_LIST[i * 4 + 3], rec = practiceBest[String(w)];
-      return '<button class="level-btn" data-action="practice-boss" data-world="' + w + '" type="button" title="' + BOSS_TAGS[i] + '：' + BOSS_MOVES[i] + '"><b>' + lv.world + '</b><span>' + lv.name + ' · ' + BOSS_TAGS[i] + '</span>' + (rec ? '<em class="lv-meta">最佳 ' + fmtMsShort(rec.ms) + '</em>' : '') + '</button>';
+      const w = i + 1, lv = LEVEL_LIST[i * 4 + 3], rec = practiceRec(w, pDiffKey);
+      return '<button class="level-btn" data-action="practice-boss" data-world="' + w + '" type="button" title="' + BOSS_TAGS[i] + '：' + BOSS_MOVES[i] + '"><b>' + lv.world + '</b><span>' + lv.name + ' · ' + BOSS_TAGS[i] + '</span>' + (rec ? '<em class="lv-meta">最佳 ' + fmtRta(rec.ms) + '</em>' : '') + '</button>';
     }).join('');
     const moveRows = Array.from({ length: 8 }, (_, i) => {
-      const w = i + 1, lv = LEVEL_LIST[i * 4 + 3], rec = practiceBest[String(w)];
-      return '<div><b>' + lv.world + ' ' + BOSS_TAGS[i] + '</b>：' + BOSS_MOVES[i] + (rec ? ' <small>最佳 ' + fmtRta(rec.ms) + '</small>' : '') + '</div>';
+      const w = i + 1, lv = LEVEL_LIST[i * 4 + 3], rec = practiceRec(w, pDiffKey);
+      return '<div><b>' + lv.world + ' ' + BOSS_TAGS[i] + '</b>：' + BOSS_MOVES[i] + (rec ? ' <small>当前难度最佳 ' + fmtRta(rec.ms) + '</small>' : '') + '</div>';
     }).join('');
     html = '<div class="panel warp-panel">' +
       '<div class="kicker">BOSS PRACTICE · 8 WORLDS</div>' +
       '<h2 class="panel-title gold">Boss 单练</h2>' +
-      '<div class="tip">选择一位世界库巴单独练习：直接进入对应城堡竞技场。当前难度 <b>' + pDiff.label + ' · ' + pDiff.lives + ' 命</b>（简单 ' + DIFF.easy.lives + ' 命 / 普通 ' + DIFF.normal.lives + ' 命 / 困难 ' + DIFF.hard.lives + ' 命；Boss 血量、弹速、冷却随难度变化）；记录各世界单练最佳用时，不计排行榜、成就、速通最佳与当前局存档。</div>' +
+      '<div class="tip">选择一位世界库巴单独练习：从竞技场入口直接开局（清空沿途小怪，计时从进入竞技场开始，死亡重试继续计时）。当前难度 <b>' + pDiff.label + ' · ' + pDiff.lives + ' 命</b>（简单 ' + DIFF.easy.lives + ' 命 / 普通 ' + DIFF.normal.lives + ' 命 / 困难 ' + DIFF.hard.lives + ' 命；Boss 血量、弹速、冷却随难度变化）；最佳用时按世界与难度分别记录，不计排行榜、成就、速通最佳与当前局存档。</div>' +
+      '<div class="tip">单练形态（Lv.5 开局，四选一）：</div>' + formSeg +
       '<div class="level-select">' + btns + '</div>' +
       '<div class="practice-info"><b>Boss 招式与二阶段新招</b>（均有前摇弹字预警）<br>' + moveRows + '</div>' +
       '<div class="btn-row"><button class="btn ghost" data-action="back-title" type="button">返回标题</button></div>' +
@@ -7099,7 +7245,7 @@ function setOverlay(kind, data = {}) {
       '<div><span>到达关卡</span><b>' + cur.world + ' ' + cur.name + '</b></div>' +
       '<div><span>到达进度</span><b>' + (data.progress || 0) + '%</b></div>' +
       '<div><span>难度</span><b>' + DIFF[runDifficulty].label + ' · ' + DIFF[runDifficulty].lives + ' 命</b></div>' +
-      (goMode === 'practice' && practiceBest[String(bossPracticeWorld)] ? '<div><span>单练最佳</span><b>' + fmtRta(practiceBest[String(bossPracticeWorld)].ms) + '</b></div>' : '') +
+      (goMode === 'practice' && practiceRec(bossPracticeWorld, runDifficulty) ? '<div><span>单练最佳（' + DIFF[runDifficulty].label + '）</span><b>' + fmtRta(practiceRec(bossPracticeWorld, runDifficulty).ms) + '</b></div>' : '') +
       '<div class="total"><span>最高分</span><b>' + pad(bestScore, 6) + '</b></div>' +
       '</div>' +
       '<div class="btn-row">' +
@@ -7111,6 +7257,13 @@ function setOverlay(kind, data = {}) {
       '</div>';
   }
   overlayEl.innerHTML = html;
+  const backSpec = PANEL_BACK_MAP[kind];
+  const panelBox = overlayEl.querySelector('.panel');
+  if (backSpec && panelBox) {
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button'; backBtn.className = 'panel-back'; backBtn.dataset.action = backSpec[0]; backBtn.textContent = backSpec[1];
+    panelBox.appendChild(backBtn);
+  }
   overlayEl.classList.add('show');
   /* 切换到不同弹窗时回到顶部；同一弹窗内重新渲染（如切换设置项）保留当前滚动位置 */
   if (kind !== prevKind) { try { overlayEl.scrollTop = 0; } catch (err) {} }
@@ -7142,6 +7295,9 @@ overlayEl.addEventListener('click', (e) => {
     else if (m === 'practice' || bossPractice) startBossPractice(bossPracticeWorld);
     else startNewRun(levelIndex);
   } else if (action === 'open-practice') {
+    setOverlay('practice');
+  } else if (action === 'practice-form') {
+    if (ATK_DEFS[btn.dataset.val]) practiceForm = btn.dataset.val;
     setOverlay('practice');
   } else if (action === 'practice-boss') {
     startBossPractice(parseInt(btn.dataset.world, 10) || 1);
@@ -8075,7 +8231,7 @@ window.__MARIO__ = {
     bump(tx, ty) { bumpBlock(tx, ty); },
     star(sec = 10) { player.star = Math.max(0, Math.floor(sec * 60)); },
     god(v = true) { godMode = !!v; },
-    clearEnemies() { enemies.forEach((e) => { e.dead = true; }); },
+    clearEnemies() { enemies.forEach((e) => { if (e.trial) e.trial = false; e.dead = true; }); trialRespawns = []; },
     clearWalkers() { enemies.forEach((e) => { if (e.type !== 'piranha') e.dead = true; }); },
     teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, camLimit()); },
     power(p) { const feet = player.y + player.h; player.power = p; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; player.shootCd = 0; },
@@ -8103,7 +8259,7 @@ window.__MARIO__ = {
         theme: currentTheme, firebars: firebars.length, cannons: cannons.length, springs: springs.length, platforms: platforms.length,
         winds: winds.length, lavas: lavas.length, hammers: hammers.length, bossFires: bossFires.length,
         variant: levelMeta ? levelMeta.variant : -1, layoutHash: levelMeta ? levelMeta.layoutHash : '', motifs: levelMeta ? levelMeta.motifs : '',
-        boss: enemies.filter((e) => e.type === 'bowser').map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: e.hp, maxHp: e.maxHp, state: e.state, active: e.active, variant: e.variant, tele: e.tele, stage: e.stage, dashT: e.dashT })),
+        boss: enemies.filter((e) => e.type === 'bowser').map((e) => ({ x: +e.x.toFixed(1), y: +e.y.toFixed(1), hp: e.hp, maxHp: e.maxHp, state: e.state, active: e.active, variant: e.variant, tele: e.tele, stage: e.stage, dashT: e.dashT, alt: e.alt | 0 })),
       };
     },
     pads() { return { left: gp.left, right: gp.right, jump: gp.jump, run: gp.run }; },
@@ -8137,10 +8293,14 @@ window.__MARIO__ = {
     },
     bgmState() { return { on: !!bgmOn, step: bgmStep | 0, next: +(bgmNextTime || 0).toFixed(3) }; },
     setBgmStep(n) { bgmStep = Math.max(0, n | 0); bgmNextTime = 0; },
-    practiceState() { return { active: !!bossPractice, world: bossPracticeWorld, lives, level: levelIndex, best: JSON.parse(JSON.stringify(practiceBest)) }; },
+    practiceState() { return { active: !!bossPractice, world: bossPracticeWorld, lives, level: levelIndex, form: practiceForm, difficulty: runDifficulty, rtaFrames, best: JSON.parse(JSON.stringify(practiceBest)) }; },
+    setPracticeForm(f) { if (ATK_DEFS[f]) practiceForm = f; return practiceForm; },
+    trialState() { return { respawns: trialRespawns.map((r) => ({ timer: r.timer, spec: r.spec })), enemies: enemies.map((e, i) => ({ e, i })).filter((o) => o.e.trial).map((o) => ({ idx: o.i, type: o.e.type, x: +o.e.x.toFixed(1), y: +o.e.y.toFixed(1), state: o.e.state, dead: !!o.e.dead })) }; },
+    startBossRush() { startBossRush(); },
     trials() { return trials.slice(); },
     profile() { return Object.assign({}, profile); },
     practiceBest() { return JSON.parse(JSON.stringify(practiceBest)); },
+    practiceRec(w, d) { return practiceRec(w, d); },
     addTrial(tw) { if (TRIAL_WORLDS.includes(tw) && !trials.includes(tw)) { trials.push(tw); saveTrials(); if (trials.length >= TRIAL_WORLDS.length) unlockAchv('trials'); } },
     resetTrials() { trials = []; saveTrials(); },
     bossInfo() { return { tags: BOSS_TAGS.slice(), p2: BOSS_P2_TAGS.slice(), moves: BOSS_MOVES.slice() }; },
