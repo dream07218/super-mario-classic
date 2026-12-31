@@ -38,8 +38,8 @@
     background: repeating-linear-gradient(to bottom, rgba(0,0,0,.09) 0 1px, transparent 1px 3px);
   }
   #overlay {
-    position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
-    padding: 16px; line-height: 1.4; text-align: center;
+    position: absolute; inset: 0; z-index: 5; display: none; align-items: safe center; justify-content: safe center;
+    padding: 16px; line-height: 1.4; text-align: center; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
     background: radial-gradient(ellipse at center, rgba(6,8,24,.5) 0%, rgba(6,8,24,.86) 100%);
   }
   #overlay.show { display: flex; }
@@ -143,7 +143,7 @@
   }
   #setBtn:hover, #devBtn:hover { background: #232c5e; }
   #devBtn.on { background: #4a3c08; border-color: #fcd800; color: #fcd800; }
-  .set-panel { max-height: 62vh; overflow-y: auto; }
+  .set-panel { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
   .key-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #c6cffa; }
   .key-row .keys { color: #fcd800; font-family: Consolas, monospace; font-size: 11px; }
   .key-btn { font-family: inherit; font-size: 11px; padding: 2px 8px; border-radius: 2px; border: 1px solid #4b5aa8; background: #1a2148; color: #c6cffa; cursor: pointer; }
@@ -208,7 +208,6 @@
   .toast { background: linear-gradient(#232c5e, #141a3c); border: 2px solid #fcd800; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 1px; border-radius: 10px; padding: 8px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5); animation: toastIn .25s ease-out; }
   @keyframes toastIn { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (pointer: coarse), (max-width: 760px) {
-    #touch { display: flex; }
     #hintBar { display: none; }
     #topbar { font-size: 11px; letter-spacing: 1px; }
   }
@@ -252,6 +251,30 @@
     .tbtn small { font-size: 9px; }
     #overlay { padding: 6px; overflow-y: auto; align-items: safe center; justify-content: safe center; }
     .panel { gap: 6px; }
+  }
+  /* v5：窄屏竖屏顶栏自适应（不再把页面撑出屏幕）；完整排行榜面板；超窄屏触屏按键收窄防出界 */
+  @media (max-width: 380px) {
+    #touch { padding-left: 8px; padding-right: 8px; }
+    #touch .tpad { gap: 8px; }
+    #touch .tbtn { width: calc(var(--tsize, 64px) * 0.86); height: calc(var(--tsize, 64px) * 0.86); font-size: 17px; }
+    #touch .tbtn small { font-size: 9px; }
+  }
+  .lb-panel { width: min(460px, 94vw); max-height: 88vh; overflow-y: auto; padding-right: 4px; }
+  .lb-panel .leaderboard { width: 100%; box-sizing: border-box; }
+  @media (max-width: 760px) and (orientation: portrait) {
+    #app { width: 100%; max-width: 100vw; box-sizing: border-box; padding: 6px 8px; gap: 6px; }
+    #topbar {
+      width: 100%; max-width: 100%; box-sizing: border-box; flex-wrap: wrap;
+      justify-content: center; gap: 4px 6px; font-size: 10px; letter-spacing: 0;
+    }
+    #topbar .brand { flex: 1 1 100%; justify-content: center; font-size: 10px; letter-spacing: 1px; min-width: 0; }
+    #rtaLabel { flex: 0 1 auto; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+    #topbar button { padding: 3px 7px !important; font-size: 10px !important; letter-spacing: 0; }
+    #overlay { padding: 8px; }
+    .panel { max-width: 100%; }
+    .title-panel { max-height: 88vh; }
+    .set-panel { width: 100%; max-width: 100%; max-height: 66vh; box-sizing: border-box; }
+    .achv-panel { width: 100%; }
   }
 </style>
 </head>
@@ -404,6 +427,7 @@ const LEVEL_W = 212, LEVEL_H = 15;
 const STEP = 1000 / 60;
 const GROUND_Y = 13 * TILE;                 // 地面顶边 y = 208
 const MAX_CAM_X = LEVEL_W * TILE - VIEW_W;
+function camLimit() { return (levelMeta && levelMeta.roomW) ? Math.max(0, levelMeta.roomW * TILE - VIEW_W) : MAX_CAM_X; }
 const CHECKPOINT_TILE = 90;                 // 中段存档点（越过第二个深坑后）
 const FLAG_TILE = 198;
 const POLE_X = FLAG_TILE * TILE + 8;        // 旗杆中心 x
@@ -1826,17 +1850,25 @@ function applyLevelSignature(lv, idx, worldNo, meta) {
   let firebarAdded = false;
 
   if (isCastle) {
-    /* 8 个城堡 Boss 竞技场不再完全同房：偶数世界横向移动平台，奇数世界纵向升降平台，W6+ 再叠加穿梭小平台 */
+    /* 8 个城堡 Boss 竞技场：加宽到 68–88px 且真实可达——低台离地 64px（单跳可达 80px），高台距低台 48px；
+       平台随世界奇偶横移/升降，W6+ 加中层升降台，NG+ 再加穿梭台；每世界另有专属竞技场机关 */
     const arena = [];
-    if (worldNo % 2 === 0) arena.push({ x0: 190 * TILE, y0: 8 * TILE, w: 40, h: 8, axis: 'x', range: 3 * TILE, speed: 0.014, phase: 0 });
-    else arena.push({ x0: 193 * TILE, y0: 7 * TILE, w: 32, h: 8, axis: 'y', range: 2 * TILE, speed: 0.012, phase: 1 });
-    if (worldNo >= 6) arena.push({ x0: 197 * TILE, y0: 10 * TILE, w: 32, h: 8, axis: 'x', range: 2 * TILE, speed: 0.02, phase: 0.8 });
+    arena.push({ x0: 188.5 * TILE, y0: 9 * TILE, w: 88, h: 12, axis: 'x', range: worldNo % 2 === 0 ? 20 : 0, speed: 0.01, phase: (idx % 3) * 0.5 });
+    if (worldNo % 2 === 0) arena.push({ x0: 191.5 * TILE, y0: 6 * TILE, w: 68, h: 12, axis: 'x', range: 24, speed: 0.014, phase: 0.6 });
+    else arena.push({ x0: 191.5 * TILE, y0: 6 * TILE, w: 68, h: 12, axis: 'y', range: 20, speed: 0.013, phase: 1 });
+    if (worldNo >= 6) arena.push({ x0: 193.5 * TILE, y0: 8 * TILE, w: 48, h: 10, axis: 'y', range: 24, speed: 0.018, phase: (idx % 4) * 0.4 });
+    if (ngPlus) arena.push({ x0: 189 * TILE, y0: 6.5 * TILE, w: 56, h: 10, axis: 'x', range: 28, speed: 0.02, phase: 0.3 });
     lv.platforms = lv.platforms.concat(mapPlatforms(arena));
+    /* 每世界专属竞技场机关 */
+    if (worldNo === 3) { addFirebar(196.5, 7.4, 3, 0.011, 0.6 + (idx % 3) * 0.5, idx % 2 ? 1 : -1); firebarAdded = true; }
+    if (worldNo === 4) lv.springs = lv.springs.concat([{ x: 190, y: 12 }]);
+    if (worldNo === 5) lv.winds = lv.winds.concat([{ x0: 188, x1: 199, y0: 3, y1: 15, p: 0.13 }]);
     if (worldNo >= 7 || DIFF[runDifficulty].hazard) {
       /* 竞技场额外火棒：困难 / 第 7-8 世界（Boss 房间内） */
       addFirebar(193.5, 8.6, 4, 0.017, 1.0 + (idx % 4) * 0.7, idx % 2 ? 1 : -1);
       firebarAdded = true;
     }
+    if (worldNo >= 8) { addFirebar(196.2, 7.0, 3, 0.013, 1.4, -1); firebarAdded = true; }
   } else {
     /* 世界 2/5 与所有天空主题：上升气流柱（每关 1 条，位置不同） */
     if (((worldNo === 2 || worldNo === 5) && !isWater) || isSky) {
@@ -1864,10 +1896,68 @@ function applyLevelSignature(lv, idx, worldNo, meta) {
       if (hx > 0) { addFirebar(hx + 0.5, 9.0, 5, 0.025, (idx * 1.3) % 6.28, -1); firebarAdded = true; }
     }
   }
-  /* NG+：非城堡关卡追加 1 个地面精英敌人（第 6 世界起为刺甲龟，其余为飞行龟/乌龟） */
-  if (ngPlus && !isCastle && !isWater && lv.enemies) {
-    const ex = findSafe(40 + (seed % 110), 17, 1, false);
-    if (ex > 0) lv.enemies = lv.enemies.concat(makeEnemies([{ x: ex, t: worldNo >= 6 ? 'spiny' : 'buzzy' }], []));
+  /* 技能试炼目标：除城堡外每关追加 1 个适合技能处理的敌人（飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），
+     让四形态与技能系统有明确用武之地；踩踏流仍可过关，但技能击杀给额外分数与充能 */
+  if (!isCastle && lv.enemies) {
+    if (isWater) {
+      /* 水下关：找一段没有红鱼/乌贼的宽敞水域放乌贼试炼目标；实在找不到也允许 1 格重叠保底 */
+      let sx = -1;
+      for (let k = 0; k < 30; k++) {
+        const cand = 40 + ((seed + k * 11) % 146);
+        if (lv.enemies.every((e) => Math.abs(e.x - cand * TILE) > 2 * TILE)) { sx = cand; break; }
+      }
+      if (sx < 0) sx = 68 + (seed % 78);
+      const added = makeEnemies([{ x: sx, y: 6, t: 'squid', min: sx - 4, max: sx + 4 }], []);
+      added.forEach((e) => { e.trial = true; });
+      lv.enemies = lv.enemies.concat(added);
+    } else {
+      /* 多候选点搜索：优先找周围 2 格无敌人且远离弹簧的安全地面，保证 24 个非城堡关都能放下试炼目标 */
+      let tx = -1;
+      for (let k = 0; k < 36; k++) {
+        const cand = findSafe(54 + (seed % 96) + k * 11, 17, 1, false);
+        if (cand > 0 && springFar(cand) && lv.enemies.every((e) => Math.abs(e.x - cand * TILE) > 2 * TILE)) { tx = cand; break; }
+      }
+      if (tx < 0) tx = findSafe(54 + (seed % 96), 17, 1, false);
+      if (tx > 0) {
+        let trial;
+        if (idx % 3 === 0) trial = { x: tx, y: 5, min: tx - 4, max: tx + 4, t: 'flykoopa', vx: -0.85 };
+        else if (idx % 3 === 1) trial = { x: tx, t: 'spiny' };
+        else trial = { x: tx, t: 'buzzy' };
+        const added = makeEnemies([trial], []);
+        added.forEach((e) => { e.trial = true; });
+        lv.enemies = lv.enemies.concat(added);
+      }
+    }
+  }
+  /* NG+ 真·改版（不是单纯加数值）：在深坑上架宽移动平台、追加 1 名额外的精英敌人；城堡 NG+ 另有穿梭台（见上） */
+  if (ngPlus && !isCastle && !isWater) {
+    let gapStart = -1, gapLen = 0;
+    for (let x = 10; x < 190; x++) {
+      if (g[13] && g[13][x] === ' ') {
+        let jx = x; while (jx < 190 && g[13][jx] === ' ') jx++;
+        if (jx - x >= 2) { gapStart = x; gapLen = jx - x; break; }
+        x = jx;
+      }
+    }
+    if (gapStart >= 0) {
+      const gapPx = gapLen * TILE;
+      lv.platforms = lv.platforms.concat(mapPlatforms([{ x0: gapStart * TILE, y0: 10 * TILE, w: Math.min(64, gapPx + 16), h: 16, axis: 'x', range: Math.max(16, gapPx - 16), speed: 0.018, phase: idx % 2 }]));
+    }
+    if (lv.enemies) {
+      const ex1 = findSafe(40 + (seed % 110), 17, 1, false);
+      const ex2 = findSafe(60 + ((seed * 5) % 100), 19, 1, false);
+      const spawns = [];
+      if (ex1 > 0) spawns.push({ x: ex1, t: worldNo >= 6 ? 'spiny' : 'buzzy' });
+      if (ex2 > 0 && Math.abs(ex2 - ex1) > 6 && springFar(ex2) && spawns.every((s) => Math.abs(s.x - ex2) > 3)) {
+        if (worldNo >= 4) spawns.push({ x: ex2, t: 'hammer' });
+        else spawns.push({ x: ex2, y: 5, min: ex2 - 4, max: ex2 + 4, t: 'flykoopa', vx: -0.85 });
+      }
+      if (spawns.length) {
+        const added = makeEnemies(spawns, []);
+        added.forEach((e) => { e.elite = true; });
+        lv.enemies = lv.enemies.concat(added);
+      }
+    }
   }
 }
 
@@ -2081,9 +2171,13 @@ const BGM_MEL = BGM_TRACKS.overworld.mel;
 const BGM_BASS = BGM_TRACKS.overworld.bass;
 let bgmOn = false, bgmStep = 0, bgmNextTime = 0, bgmTimer = null;
 const BGM_STEP = 0.135;
-function startBgm() {
+function startBgm(resume) {
   if (!actx) return;
-  if (!bgmOn) { bgmStep = 0; bgmNextTime = 0; }
+  if (!bgmOn) {
+    /* 暂停/静音恢复时保留曲中位置；只有换关、重开或死亡重生才从曲头播放 */
+    if (!resume) bgmStep = 0;
+    bgmNextTime = 0;
+  }
   bgmOn = true;
   if (!bgmTimer) bgmTimer = setInterval(bgmTick, 45);
 }
@@ -2118,17 +2212,38 @@ let score = 0, coins = 0, lives = 3, timeLeft = 400, checkpoint = 0;
 let levelIndex = 0, currentTheme = 'overworld', runRecorded = false;
 let bestScore = 0;
 try { bestScore = parseInt(localStorage.getItem('super-mario-classic-best') || '0', 10) || 0; } catch (err) {}
+function normalizeTopEntries(raw, diffFixed, perDiff, preserveOrder) {
+  if (!Array.isArray(raw)) return [];
+  const lim = Math.max(1, Math.min(8, Math.floor(perDiff) || 8));
+  const allowed = ['easy', 'normal', 'hard'];
+  const list = raw.filter((r) => r && typeof r === 'object').map((r, idx) => ({
+    score: Math.max(0, Math.min(999999999, Math.floor(Number(r.score) || 0))),
+    coins: Math.max(0, Math.min(999, Math.floor(Number(r.coins) || 0))),
+    world: String(r.world || '1-1').slice(0, 8),
+    date: String(r.date || '').slice(0, 32),
+    diff: diffFixed || (allowed.includes(r.diff) ? r.diff : 'normal'),
+    _idx: idx,
+  }));
+  list.sort((a, b) => (b.score - a.score) || (a._idx - b._idx));
+  let out;
+  if (diffFixed === 'ngplus') out = list.slice(0, lim);
+  else {
+    const counts = { easy: 0, normal: 0, hard: 0 };
+    out = [];
+    for (const r of list) {
+      if (counts[r.diff] >= lim) continue;
+      counts[r.diff]++; out.push(r);
+    }
+    if (!preserveOrder) out.sort((a, b) => (b.score - a.score) || (a._idx - b._idx));
+  }
+  if (preserveOrder) out.sort((a, b) => a._idx - b._idx);
+  return out.map((r) => { const o = Object.assign({}, r); delete o._idx; return o; });
+}
 let leaderboard = [];
 let ngLeaderboard = [];
 let savedRun = null;
-try {
-  const raw = JSON.parse(localStorage.getItem('super-mario-classic-top') || '[]');
-  if (Array.isArray(raw)) leaderboard = raw.filter((r) => r && typeof r.score === 'number').map((r) => ({ score: Math.max(0, Math.floor(r.score)), coins: Math.max(0, r.coins | 0), world: String(r.world || '1-1').slice(0, 4), date: String(r.date || '').slice(0, 16), diff: ['easy', 'normal', 'hard'].includes(r.diff) ? r.diff : 'normal' })).slice(0, 8);
-} catch (err) { leaderboard = []; }
-try {
-  const raw = JSON.parse(localStorage.getItem('super-mario-classic-top-ng') || '[]');
-  if (Array.isArray(raw)) ngLeaderboard = raw.filter((r) => r && typeof r.score === 'number').map((r) => ({ score: Math.max(0, Math.floor(r.score)), coins: Math.max(0, r.coins | 0), world: String(r.world || '1-1').slice(0, 4), date: String(r.date || '').slice(0, 16), diff: 'ngplus' })).slice(0, 8);
-} catch (err) { ngLeaderboard = []; }
+try { leaderboard = normalizeTopEntries(JSON.parse(localStorage.getItem('super-mario-classic-top') || '[]'), null, 8); } catch (err) { leaderboard = []; }
+try { ngLeaderboard = normalizeTopEntries(JSON.parse(localStorage.getItem('super-mario-classic-top-ng') || '[]'), 'ngplus', 8); } catch (err) { ngLeaderboard = []; }
 try {
   const raw = JSON.parse(localStorage.getItem('super-mario-classic-run') || 'null');
   if (raw && typeof raw === 'object' && typeof raw.levelIndex === 'number') savedRun = raw;
@@ -2149,28 +2264,118 @@ function recordLeaderboard() {
   try { date = new Date().toLocaleDateString('zh-CN'); } catch (err) {}
   if (ngPlus) {
     ngLeaderboard.push({ score: Math.max(0, Math.floor(score)), coins, world, date, diff: 'ngplus' });
-    ngLeaderboard.sort((a, b) => b.score - a.score);
-    ngLeaderboard = ngLeaderboard.slice(0, 5);
+    ngLeaderboard = normalizeTopEntries(ngLeaderboard, 'ngplus', 8);
     saveNgLeaderboard();
     return;
   }
   leaderboard.push({ score: Math.max(0, Math.floor(score)), coins, world, date, diff: runDifficulty });
-  leaderboard.sort((a, b) => b.score - a.score);
-  leaderboard = leaderboard.slice(0, 8);
+  /* 每个难度各自保留 TOP 8：先按难度分组截断，再合并保存，互不挤占 */
+  leaderboard = normalizeTopEntries(leaderboard, null, 8);
   saveLeaderboard();
 }
-/* 当前局自动存档：刷新/切后台后可恢复关卡、分数、命数、形态等级与充能 */
-function captureRun() {
-  if (mode === 'title' || mode === 'gameover' || mode === 'dying' || inBonusRoom || !player || player.hidden) return null;
+/* ---------- 当前局自动存档 v2：完整关卡快照（砖块/敌人/水管密室/计时/无伤状态） ---------- */
+function snapshotClone(v) { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (err) { return null; } }
+function snapshotMake() {
+  if (!player || !grid || !Array.isArray(enemies) || !Array.isArray(platforms)) return null;
+  const rideIdx = player.ride ? platforms.indexOf(player.ride) : -1;
+  const pclone = snapshotClone(player);
+  if (!pclone) return null;
+  pclone.ride = null;
   return {
-    v: 1, levelIndex, score, coins, lives, checkpoint, timeLeft: Math.max(1, Math.round(timeLeft)),
+    grid: grid.map((row) => row.join('')),
+    enemies: snapshotClone(enemies) || [], platforms: snapshotClone(platforms) || [],
+    firebars: snapshotClone(firebars) || [], cannons: snapshotClone(cannons) || [],
+    springs: snapshotClone(springs) || [], hammers: snapshotClone(hammers) || [],
+    bossFires: snapshotClone(bossFires) || [], items: snapshotClone(items) || [],
+    fireballs: snapshotClone(fireballs) || [], vine: snapshotClone(vine),
+    usedPipes: Array.from(usedPipes || []).slice(0, 64), bonusVisits: clamp(bonusVisits | 0, 0, PIPE_ROOM_MAX),
+    player: pclone, rideIdx: rideIdx | 0,
+    cameraX: camera.x, flagY, flagPhase, flagTimer, clearTimer, bossTipShown: !!bossTipShown,
+    pipeCooldown: pipeCooldown | 0, combo: combo | 0, timeBonus: timeBonus | 0,
+    runStats: { damaged: !!runStats.damaged, coinsTotal: Math.max(0, Math.min(99999, runStats.coinsTotal | 0)) },
+    speedrunValid: !!speedrunValid,
+  };
+}
+function snapshotValidate(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+  if (!Array.isArray(s.grid) || s.grid.length !== LEVEL_H) return false;
+  for (const row of s.grid) if (typeof row !== 'string' || row.length !== LEVEL_W) return false;
+  const p = s.player;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+  for (const k of ['x', 'y', 'w', 'h', 'vx', 'vy']) if (!Number.isFinite(Number(p[k]))) return false;
+  for (const k of ['enemies', 'platforms', 'firebars', 'cannons', 'springs', 'hammers', 'bossFires', 'items', 'fireballs', 'usedPipes']) if (!Array.isArray(s[k])) return false;
+  if (!s.enemies.every((e) => e && typeof e === 'object' && typeof e.type === 'string' && Number.isFinite(Number(e.x)) && Number.isFinite(Number(e.y)))) return false;
+  if (!s.items.every((it) => it && typeof it === 'object' && typeof it.type === 'string')) return false;
+  if (!s.fireballs.every((f) => f && typeof f === 'object' && typeof f.kind === 'string')) return false;
+  return true;
+}
+function snapshotApply(s) {
+  grid = s.grid.map((row) => row.split(''));
+  enemies = snapshotClone(s.enemies) || [];
+  platforms = snapshotClone(s.platforms) || [];
+  firebars = snapshotClone(s.firebars) || [];
+  cannons = snapshotClone(s.cannons) || [];
+  springs = snapshotClone(s.springs) || [];
+  hammers = snapshotClone(s.hammers) || [];
+  bossFires = snapshotClone(s.bossFires) || [];
+  items = snapshotClone(s.items) || [];
+  fireballs = snapshotClone(s.fireballs) || [];
+  vine = s.vine ? snapshotClone(s.vine) : null;
+  usedPipes = new Set((s.usedPipes || []).filter((k) => typeof k === 'string').slice(0, 64));
+  bonusVisits = clamp(Math.floor(Number(s.bonusVisits) || 0), 0, PIPE_ROOM_MAX);
+  pipeCooldown = clamp(Math.floor(Number(s.pipeCooldown) || 0), 0, 999);
+  const p = snapshotClone(s.player);
+  const forms = ['fire', 'ice', 'thunder', 'boom'];
+  const validPower = ['small', 'big', 'fire', 'ice', 'thunder', 'boom'];
+  p.power = validPower.includes(p.power) ? p.power : 'small';
+  p.h = Number.isFinite(Number(p.h)) ? Number(p.h) : (p.power === 'small' ? 16 : 28);
+  p.w = Number.isFinite(Number(p.w)) ? Number(p.w) : 12;
+  p.formLv = p.formLv && typeof p.formLv === 'object' && !Array.isArray(p.formLv) ? p.formLv : {};
+  p.formCharge = p.formCharge && typeof p.formCharge === 'object' && !Array.isArray(p.formCharge) ? p.formCharge : {};
+  for (const f of forms) {
+    p.formLv[f] = clamp(Math.floor(Number(p.formLv[f]) || 1), 1, 9);
+    p.formCharge[f] = clamp(Math.floor(Number(p.formCharge[f]) || 0), 0, 9);
+  }
+  p.atkLv = clamp(Math.floor(Number(p.atkLv) || 1), 1, 9);
+  p.atkCharge = clamp(Math.floor(Number(p.atkCharge) || 0), 0, 9);
+  p.ride = null;
+  player = p;
+  const rideIdx = Math.floor(Number(s.rideIdx) || -1);
+  if (rideIdx >= 0 && platforms[rideIdx]) player.ride = platforms[rideIdx];
+  camera.x = clamp(Number(s.cameraX) || 0, 0, MAX_CAM_X);
+  flagY = Number.isFinite(Number(s.flagY)) ? Number(s.flagY) : 56;
+  flagPhase = Number(s.flagPhase) || 0; flagTimer = Number(s.flagTimer) || 0; clearTimer = 0; clearShown = false;
+  bossTipShown = !!s.bossTipShown;
+  combo = Math.max(0, Math.floor(Number(s.combo) || 0));
+  timeBonus = Math.max(0, Math.floor(Number(s.timeBonus) || 0));
+  runStats = { damaged: !!(s.runStats && s.runStats.damaged), coinsTotal: clamp(Math.floor(Number(s.runStats && s.runStats.coinsTotal) || 0), 0, 99999) };
+  speedrunValid = !!s.speedrunValid;
+  particles = []; coinPops = []; popups = []; bumps = new Map(); fxList = [];
+  shakeT = 0; shakeMag = 0; flashT = 0;
+  pendingFireworks = 0; fireworksLeft = 0; fireworkTimer = 0;
+  deathTimer = 0;
+}
+function captureRun() {
+  if (typeof mode === 'undefined' || typeof player === 'undefined' || !player) return null;
+  if (mode !== 'play' || inBonusRoom || bossPractice || player.hidden || clearTimer > 0 || clearShown) return null;
+  const snap = snapshotMake();
+  if (!snap) return null;
+  let snapStr = '';
+  try { snapStr = JSON.stringify(snap); } catch (err) { return null; }
+  if (snapStr.length > 220000) return null;
+  return {
+    v: 2, levelIndex, score, coins, lives, checkpoint, timeLeft: Math.max(1, timeLeft),
     power: player.power, atkLv: player.atkLv || 1, atkCharge: player.atkCharge || 0,
     formLv: Object.assign({}, player.formLv || {}), formCharge: Object.assign({}, player.formCharge || {}),
-    bossRush: !!bossRush, ngPlus: !!ngPlus, runDifficulty, bossRushFrames: bossRush ? bossRushFrames : 0, world: LEVEL_LIST[levelIndex] ? LEVEL_LIST[levelIndex].world : '1-1', savedAt: Date.now(),
+    bossRush: !!bossRush, ngPlus: !!ngPlus, runDifficulty, bossRushFrames: bossRush ? bossRushFrames : 0,
+    rtaFrames: Math.max(0, Math.floor(rtaFrames || 0)),
+    runStats: { damaged: !!runStats.damaged, coinsTotal: Math.max(0, runStats.coinsTotal | 0) },
+    speedrunValid: !!speedrunValid,
+    world: LEVEL_LIST[levelIndex] ? LEVEL_LIST[levelIndex].world : '1-1', savedAt: Date.now(), snap: snapStr,
   };
 }
 function saveRun() {
-  if (typeof mode === 'undefined' || typeof player === 'undefined') return;
+  if (typeof mode === 'undefined' || typeof player === 'undefined' || typeof runStats === 'undefined') return;
   try {
     const r = captureRun();
     if (!r) return;
@@ -2185,35 +2390,50 @@ function clearSavedRun() {
 function restoreSavedRun() {
   const r = savedRun && typeof savedRun === 'object' ? savedRun : null;
   if (!r) { showToast('没有可恢复的上局进度'); return; }
-  const dOk = DIFF[r.runDifficulty] ? r.runDifficulty : 'normal';
+  const dOk = (typeof r.runDifficulty === 'string' && Object.prototype.hasOwnProperty.call(DIFF, r.runDifficulty)) ? r.runDifficulty : 'normal';
   runDifficulty = dOk; settings.difficulty = dOk; saveSettings(); runLocked = true;
   levelIndex = clamp(r.levelIndex | 0, 0, LEVEL_LIST.length - 1);
   bossRush = !!r.bossRush && (levelIndex % 4 === 3);
   ngPlus = !bossRush && !!r.ngPlus;
-  checkpoint = r.checkpoint === 150 ? 150 : r.checkpoint === CHECKPOINT_TILE ? CHECKPOINT_TILE : 0;
+  bossPractice = false;
+  let cp = Math.floor(Number(r.checkpoint) || 0);
+  if (bossRush) cp = 0;
+  else if (!(cp === CHECKPOINT_TILE || (cp === 150 && DIFF[dOk].checkpoint2))) cp = 0;
+  checkpoint = cp;
   score = Math.max(0, Math.floor(Number(r.score) || 0)); coins = clamp(r.coins | 0, 0, 99); lives = clamp(Number(r.lives) | 0 || 1, 1, 9);
   runRecorded = false; runStats = { damaged: false, coinsTotal: 0 };
-  resetLevel(checkpoint > 0, true);
+  speedrunValid = true; bonusVisits = 0; usedPipes = new Set();
+  resetLevel(checkpoint > 0, true, false);
   const p = player;
   const validForms = ['fire', 'ice', 'thunder', 'boom'];
   const cap = atkLevelCap();
   const allowedPower = ['small', 'big', 'fire', 'ice', 'thunder', 'boom'].includes(r.power) ? r.power : 'small';
-  p.power = allowedPower; p.h = allowedPower === 'small' ? 16 : 28; p.y = GROUND_Y - p.h; p.ducking = false;
-  p.formLv = { fire: 1, ice: 1, thunder: 1, boom: 1 }; p.formCharge = { fire: 0, ice: 0, thunder: 0, boom: 0 };
-  for (const f of validForms) {
-    p.formLv[f] = clamp((r.formLv && r.formLv[f]) | 0 || 1, 1, cap);
-    p.formCharge[f] = clamp((r.formCharge && r.formCharge[f]) | 0, 0, 9);
-  }
-  if (ATK_DEFS[allowedPower]) {
-    p.atkLv = clamp((r.atkLv | 0) || p.formLv[allowedPower], 1, cap);
-    p.atkCharge = clamp((r.atkCharge | 0), 0, 9);
-    p.formLv[allowedPower] = p.atkLv; p.formCharge[allowedPower] = p.atkCharge;
-  }
+  let snap = null;
+  if (typeof r.snap === 'string') { try { const s = JSON.parse(r.snap); if (snapshotValidate(s)) snap = s; } catch (err) { snap = null; } }
   timeLeft = clamp(Number(r.timeLeft) || DIFF[runDifficulty].timeLeft || 400, 1, 999);
+  rtaFrames = Math.max(0, Math.min(99999999, Math.floor(Number(r.rtaFrames) || 0)));
   bossRushFrames = bossRush ? Math.max(0, Math.min(9999999, Math.floor(Number(r.bossRushFrames) || 0))) : 0;
-  rtaFrames = 0;
+  if (snap) {
+    snapshotApply(snap);
+    showToast('已恢复上局进度：' + LEVEL_LIST[levelIndex].world + ' · ' + (bossRush ? 'BOSS RUSH' : ngPlus ? 'NG+' : DIFF[runDifficulty].label) + (speedrunValid ? '' : ' · 本局不计速通'));
+  } else {
+    /* 旧版 v1 存档（只有数值没有关卡快照）：不白送无伤与速通，避免读档刷分/刷纪录 */
+    p.power = allowedPower; p.h = allowedPower === 'small' ? 16 : 28; p.y = GROUND_Y - p.h; p.ducking = false;
+    p.formLv = { fire: 1, ice: 1, thunder: 1, boom: 1 }; p.formCharge = { fire: 0, ice: 0, thunder: 0, boom: 0 };
+    for (const f of validForms) {
+      p.formLv[f] = clamp((r.formLv && r.formLv[f]) | 0 || 1, 1, cap);
+      p.formCharge[f] = clamp((r.formCharge && r.formCharge[f]) | 0, 0, 9);
+    }
+    if (ATK_DEFS[allowedPower]) {
+      p.atkLv = clamp((r.atkLv | 0) || p.formLv[allowedPower], 1, cap);
+      p.atkCharge = clamp((r.atkCharge | 0), 0, 9);
+      p.formLv[allowedPower] = p.atkLv; p.formCharge[allowedPower] = p.atkCharge;
+    }
+    runStats = { damaged: true, coinsTotal: 0 };
+    speedrunValid = false;
+    showToast('已恢复旧版存档：本局无法记录速通与无伤（升级到新存档格式后正常）');
+  }
   saveFormProgress(p); saveRun();
-  showToast('已恢复上局进度：' + LEVEL_LIST[levelIndex].world + ' · ' + (bossRush ? 'BOSS RUSH' : ngPlus ? 'NG+' : DIFF[runDifficulty].label));
 }
 
 /* ---------- 难度 / 设置 / 进度 / 成就（本地存档） ---------- */
@@ -2222,31 +2442,45 @@ const DIFF = {
   normal: { label: '普通', lives: 3, timeMul: 1, spd: 1, hpMul: 1, extra: 0, bossCd: 1, bossShots: 0, checkpoint2: true, supply: false, hazard: false },
   hard: { label: '困难', lives: 2, timeMul: 0.9, spd: 1.16, hpMul: 1.5, extra: 2, bossCd: 0.78, bossShots: 2, checkpoint2: false, supply: false, hazard: true },
 };
-let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true, devMode: false, reduceFx: false, touchSize: 64, keys: null, muted: false, colorblind: false, gpSwap: false, touchSwap: false };
-let ngPlus = false, bossRush = false, levelStartTime = 0, runDifficulty = 'normal', runLocked = false, bossRushFrames = 0;
+let settings = { volume: 0.8, bgm: true, sfx: true, difficulty: 'normal', crt: true, devMode: false, reduceFx: false, touchSize: 64, keys: null, muted: false, colorblind: false, gpSwap: false, touchSwap: false, touchUi: 'auto' };
+let ngPlus = false, bossRush = false, bossPractice = false, bossPracticeWorld = 1, levelStartTime = 0, runDifficulty = 'normal', runLocked = false, bossRushFrames = 0;
 const DEFAULT_KEYS = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], down: ['ArrowDown', 'KeyS'], jump: ['Space', 'ArrowUp', 'KeyW', 'KeyK', 'KeyZ'], run: ['ShiftLeft', 'ShiftRight', 'KeyJ', 'KeyX'], pause: ['KeyP'], mute: ['KeyM'], dev: ['Backquote'] };
+/* 可绑定键位白名单：只接受常见键盘物理键码，Esc / Enter 固定为菜单返回与确认，不可绑定 */
+const BINDABLE_KEY_RE = /^(?:Key[A-Z]|Digit[0-9]|Arrow(?:Left|Right|Up|Down)|Shift(?:Left|Right)|Control(?:Left|Right)|Alt(?:Left|Right)|Space|Backquote|Tab|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Numpad[0-9](?:Add|Subtract|Decimal|Divide|Multiply)?|F(?:[1-9]|1[0-2]))$/;
+function isBindableKey(code) {
+  return typeof code === 'string' && code !== 'Escape' && code !== 'Enter' && code !== 'NumpadEnter' && BINDABLE_KEY_RE.test(code);
+}
+function normalizeKeyBindings(rawKeys) {
+  if (!rawKeys || typeof rawKeys !== 'object' || Array.isArray(rawKeys)) return null;
+  const out = {}, used = new Set();
+  for (const act of Object.keys(DEFAULT_KEYS)) {
+    if (!Array.isArray(rawKeys[act])) continue;
+    const cap = (act === 'pause' || act === 'mute' || act === 'dev') ? 1 : 4;
+    const arr = [];
+    for (const code of rawKeys[act]) {
+      if (!isBindableKey(code) || used.has(code) || arr.indexOf(code) !== -1) continue;
+      arr.push(code); used.add(code);
+      if (arr.length >= cap) break;
+    }
+    if (arr.length) out[act] = arr;
+  }
+  return Object.keys(out).length ? out : null;
+}
 try {
   const raw = JSON.parse(localStorage.getItem('super-mario-classic-settings') || '{}');
   if (raw && typeof raw === 'object') {
     if (typeof raw.volume === 'number') settings.volume = clamp(raw.volume, 0, 1);
     if (typeof raw.bgm === 'boolean') settings.bgm = raw.bgm;
     if (typeof raw.sfx === 'boolean') settings.sfx = raw.sfx;
-    if (raw.difficulty && DIFF[raw.difficulty]) settings.difficulty = raw.difficulty;
+    if (typeof raw.difficulty === 'string' && Object.prototype.hasOwnProperty.call(DIFF, raw.difficulty)) settings.difficulty = raw.difficulty;
     if (typeof raw.crt === 'boolean') settings.crt = raw.crt;
     if (typeof raw.devMode === 'boolean') settings.devMode = raw.devMode;
     if (typeof raw.reduceFx === 'boolean') settings.reduceFx = raw.reduceFx;
     if (typeof raw.touchSize === 'number') settings.touchSize = clamp(Math.round(raw.touchSize), 44, 92);
     for (const b of ['muted', 'colorblind', 'gpSwap', 'touchSwap']) if (typeof raw[b] === 'boolean') settings[b] = raw[b];
-    if (raw.keys && typeof raw.keys === 'object') {
-      const k = {};
-      for (const act of Object.keys(DEFAULT_KEYS)) {
-        if (Array.isArray(raw.keys[act])) {
-          const arr = raw.keys[act].filter((v) => typeof v === 'string' && v.length <= 32 && v !== 'Escape').slice(0, 4);
-          if (arr.length) k[act] = arr;
-        }
-      }
-      if (Object.keys(k).length) settings.keys = k;
-    }
+    if (raw.touchUi === 'auto' || raw.touchUi === 'on' || raw.touchUi === 'off') settings.touchUi = raw.touchUi;
+    const k = normalizeKeyBindings(raw.keys);
+    if (k) settings.keys = k;
   }
 } catch (err) {}
 runDifficulty = settings.difficulty;
@@ -2257,13 +2491,17 @@ function applySettings() {
   if (stageEl) stageEl.classList.toggle('no-crt', !settings.crt);
   document.body.classList.toggle('cb-mode', !!settings.colorblind);
   document.body.classList.toggle('touch-swap', !!settings.touchSwap);
+  /* 触屏按键：自动仅在粗指针设备显示；带触屏的笔记本电脑用键鼠时不再常驻。可强制开/关 */
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const showTouch = settings.touchUi === 'on' || (settings.touchUi !== 'off' && coarse);
+  document.body.classList.toggle('touch-ui', showTouch);
   if (typeof updateKeyHints === 'function') updateKeyHints();
   document.documentElement.style.setProperty('--tsize', (settings.touchSize || 64) + 'px');
   if (muteBtn) muteBtn.textContent = muted ? '总声音 关' : '总声音 开';
   try { if (typeof rebuildKeymap === 'function') rebuildKeymap(); } catch (err) {}
   setDevMode(!!settings.devMode, true);
   if (!settings.bgm) stopBgm();
-  else if (mode === 'play' && !paused && actx && !muted) startBgm();
+  else if (mode === 'play' && !paused && actx && !muted) startBgm(true);
 }
 
 let progress = { unlocked: 0, cleared: [] };
@@ -2296,7 +2534,7 @@ const ACHV_DEFS = [
   { id: 'stomp10', icon: '', name: '踩踏达人', desc: '累计踩扁 10 个敌人' },
   { id: 'stomp50', icon: '', name: '踩踏大师', desc: '累计踩扁 50 个敌人' },
   { id: 'shell3', icon: '', name: '连环车祸', desc: '龟壳一次滑行撞飞 3 个敌人' },
-  { id: 'coins100', icon: '', name: '金币大亨', desc: '单局收集 100 枚金币' },
+  { id: 'coins100', icon: '', name: '金币大亨', desc: '单局累计收集 100 枚金币（整轮冒险跨关累计）' },
   { id: 'oneup', icon: '', name: '添丁进口', desc: '吃到 1UP 蘑菇或集满 100 金币' },
   { id: 'no_damage', icon: '', name: '无伤通关', desc: '一关全程未受伤通关' },
   { id: 'hammer', icon: '', name: '锤子克星', desc: '击败一只锤子龟' },
@@ -2404,7 +2642,8 @@ const dev = { on: false, god: false, infTime: false, multiJump: false, infFire: 
 let devCollapsed = false;
 const cheat = (k) => dev.on && !!dev[k];
 let vine = null, rtaFrames = 0;   /* 隐藏藤蔓 / 本次尝试速通帧数 */
-let inBonusRoom = false, bonusSnapshot = null, pipeCooldown = 0, usedPipes = new Set();
+let inBonusRoom = false, bonusSnapshot = null, pipeCooldown = 0, usedPipes = new Set(), bonusVisits = 0;
+const PIPE_ROOM_MAX = 2;
 
 const input = { left: false, right: false, down: false, jump: false, run: false, jumpEdge: false, runEdge: false, jumpBuffer: 0 };
 function resetInput() {
@@ -2446,7 +2685,7 @@ function saveBest() {
   }
 }
 
-function resetLevel(fromCheckpoint, keepPower = false) {
+function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
   const lv = buildLevel(levelIndex);
   if (player) saveFormProgress(player);
   const carry = keepPower && player && player.power !== 'small' ? player.power : 'small';
@@ -2477,9 +2716,9 @@ function resetLevel(fromCheckpoint, keepPower = false) {
   fxList = []; shakeT = 0; shakeMag = 0; flashT = 0;
   flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
   pendingFireworks = 0; fireworksLeft = 0; fireworkTimer = 0;
-  speedrunValid = true; runStats.damaged = false;
+  if (!keepRunStats) { speedrunValid = true; runStats.damaged = false; }
   vine = null; rtaFrames = 0;
-  inBonusRoom = false; bonusSnapshot = null; usedPipes = new Set(); pipeCooldown = 0;
+  inBonusRoom = false; bonusSnapshot = null; usedPipes = new Set(); bonusVisits = 0; pipeCooldown = 0;
   const startPx = fromCheckpoint ? checkpoint * TILE : 2 * TILE;
   player = makePlayer(startPx);
   if (carryForms) {
@@ -2515,6 +2754,7 @@ function updateTutorial() {
 }
 function startNewRun(startIndex = 0, keepMode = false) {
   tutorialSeen = new Set();
+  bossPractice = false;
   if (!keepMode) { bossRush = false; ngPlus = false; }
   runDifficulty = settings.difficulty;
   runLocked = true;
@@ -2534,7 +2774,20 @@ function startNgPlus() {
   ngPlus = true; bossRush = false;
   startNewRun(0, true);
   unlockAchv('ngplus');
-  showToast('二周目开启：敌人血量 +1、速度 +8%、场地额外火棍与 Boss 追加弹幕');
+  showToast('二周目开启：敌人血量 +1、速度 +8%、深坑移动平台、额外精英与 Boss 追加弹幕');
+}
+/* Boss 单练：任选一个世界库巴单独练习；不计排行榜/成就/速通/当前局存档，可无限重练 */
+function startBossPractice(w) {
+  const worldNo = clamp(Math.floor(Number(w) || 1), 1, 8);
+  bossPractice = true; bossPracticeWorld = worldNo;
+  bossRush = false; ngPlus = false; bossRushFrames = 0;
+  runDifficulty = settings.difficulty; runLocked = true;
+  levelIndex = (worldNo - 1) * 4 + 3;
+  score = 0; coins = 0; lives = 3; checkpoint = 0; runRecorded = true;
+  runStats = { damaged: true, coinsTotal: 0 }; speedrunValid = false;
+  tutorialSeen = new Set();
+  resetLevel(false, false, true);
+  showToast('Boss 单练：' + LEVEL_LIST[levelIndex].world + ' ' + LEVEL_LIST[levelIndex].name + '（不计排行榜 / 成就 / 速通 / 存档）');
 }
 function startNextLevel() {
   if (bossRush) {
@@ -2655,7 +2908,7 @@ function openWarp() {
 function closeWarp() {
   paused = false;
   resetInput();
-  startBgm();
+  startBgm(true);
   setOverlay(null);
   if (vine) vine.used = false;
 }
@@ -2822,15 +3075,17 @@ function applyPower(kind) {
   if (p.power === 'small') { p.h = 28; p.y = feet - 28; }
   p.power = form;
   loadFormProgress(p, form);
-  /* 跨形态追赶：切换到一个明显落后的形态时，直接追到「最高形态等级 - 1」，避免练一系就废掉其他三系 */
+  /* 跨形态追赶：不再直接跳级；若目标形态落后最高形态 2 级以上，只补 1 格充能（不清空原有充能） */
   const otherMax = Math.max.apply(null, ['fire', 'ice', 'thunder', 'boom'].filter((k) => k !== form).map((k) => p.formLv[k] || 1));
-  let caughtUp = 0;
+  let catchupNote = '';
   if (otherMax - 1 > p.atkLv) {
-    caughtUp = Math.min(atkLevelCap(), otherMax - 1);
-    if (caughtUp > p.atkLv) {
-      p.atkLv = caughtUp; p.atkCharge = 0;
-      p.formLv[form] = caughtUp; p.formCharge[form] = 0;
-      addPopup(p.x + p.w / 2, p.y - 18, '追赶 Lv.' + caughtUp);
+    const need = ATK_UP_NEED[p.atkLv - 1] || 2;
+    const before = Math.max(0, p.atkCharge || 0);
+    if (before < need) {
+      p.atkCharge = Math.min(need, before + 1);
+      p.formCharge[form] = p.atkCharge;
+      catchupNote = '（跨形态追赶充能 +1 ' + p.atkCharge + '/' + need + '）';
+      addPopup(p.x + p.w / 2, p.y - 18, '追赶充能 +1');
       saveFormProgress(p);
     }
   }
@@ -2840,7 +3095,7 @@ function applyPower(kind) {
   fxLevelUp(form, lv, true);
   unlockAchv(form);
   const info = atkInfo(form, lv);
-  showToast(ATK_NAMES[form] + ' 形态 Lv.' + lv + (caughtUp ? '（跨形态追赶 +' + (caughtUp) + '）' : '') + ' · ' + info.name + '：' + info.desc);
+  showToast(ATK_NAMES[form] + ' 形态 Lv.' + lv + catchupNote + ' · ' + info.name + '：' + info.desc);
   addScore(1000, p.x + p.w / 2, p.y - 4);
   sfx.powerup();
 }
@@ -3211,7 +3466,8 @@ function elemInfo(kind, e) {
 /* 技能击杀回报：额外分数 + 返还充能（重甲/空中敌人双倍充能） */
 function skillKillReward(e, pts, kind, elem) {
   const cx = e.x + e.w / 2, cy = e.y - 6;
-  let bonus = 120;
+  /* 技能击杀额外分从 120 提升到 200，并按最大血量追加；与踩踏一击必杀形成「省事 vs 多拿分/充能」的取舍 */
+  let bonus = 200;
   if (elem) bonus += elem.bonus;
   if (e.giant) bonus += 150;
   addScore(bonus + Math.max(0, (e.maxHp || 2) - 2) * 40, cx, cy - 12);
@@ -3657,6 +3913,12 @@ function updateFireball(f) {
 /* ---------- 水管密室：从任意未探索的竖直水管按住 ↓ 进入，收集金币后从出口水管返回 ---------- */
 function tryEnterPipe(centerTx, rowTy) {
   if (inBonusRoom) return;
+  if (bonusVisits >= PIPE_ROOM_MAX) {
+    pipeCooldown = 45;
+    addPopup(player.x + player.w / 2, player.y - 10, '次数已满');
+    showToast('本关最多探索 ' + PIPE_ROOM_MAX + ' 间水管密室，本关次数已用完');
+    return;
+  }
   const key = levelIndex + ':' + rowTy + ':' + centerTx;
   if (usedPipes.has(key)) {
     pipeCooldown = 45;
@@ -3665,33 +3927,61 @@ function tryEnterPipe(centerTx, rowTy) {
     return;
   }
   usedPipes.add(key);
-  bonusSnapshot = {
+  const roomTimePenalty = 5;
+  const snap = {
     levelIndex, grid, enemies, platforms, items, fireballs, particles, coinPops, popups, bumps, fxList,
     firebars, cannons, springs, winds, lavas, hammers, bossFires, bossTipShown, currentTheme, levelMeta,
     flagY, flagPhase, flagTimer, clearTimer, deathTimer, clearShown, speedrunValid, runStats: { ...runStats },
-    vine, cameraX: camera.x, timeLeft, player: JSON.parse(JSON.stringify(player)), checkpoint, score, coins, lives,
-    rtaFrames, combo, timeBonus, pendingFireworks, fireworksLeft, fireworkTimer,
+    vine, cameraX: camera.x, timeLeft: Math.max(1, timeLeft - roomTimePenalty), player: JSON.parse(JSON.stringify(player)),
+    checkpoint, score, coins, lives,
+    rtaFrames: rtaFrames + roomTimePenalty * 60, combo, timeBonus, pendingFireworks, fireworksLeft, fireworkTimer,
   };
+  bonusSnapshot = snap;
+  timeLeft = snap.timeLeft;
+  rtaFrames = snap.rtaFrames;
   inBonusRoom = true;
+  bonusVisits++;
   const g = Array.from({ length: LEVEL_H }, () => new Array(LEVEL_W).fill(' '));
   const put = (x, y, ch) => { if (x >= 0 && x < LEVEL_W && y >= 0 && y < LEVEL_H) g[y][x] = ch; };
   for (let x = 0; x <= 38; x++) { put(x, 12, '#'); put(x, 13, '#'); }
   for (let y = 2; y <= 11; y++) put(39, y, '#');
-  for (let x = 2; x <= 36; x += 4) put(x, 1, 'B');
-  put(8, 8, '?'); put(9, 8, 'M'); put(10, 8, '?'); put(11, 8, 'B'); put(12, 8, '?');
-  for (let x = 5; x <= 18; x++) put(x, 6, 'c');
-  put(22, 8, '?'); put(23, 8, 'M'); put(24, 8, '?');
-  for (let x = 21; x <= 29; x++) put(x, 5, 'c');
+  /* 每间密室共 5 枚金币（散币 + 问号砖合计），完全移除 M 花块，避免刷花刷分；
+     4 套不同布局按 关卡/水管位置 确定性轮换，出口水管固定在 x=34/35 tile、顶行 y=10 */
+  const layoutId = (levelIndex * 31 + rowTy * 7 + centerTx * 13) % 4;
+  if (layoutId === 0) {
+    /* 问号砖走廊：5 个问号砖（各 1 金币） */
+    for (const x of [8, 10, 12, 22, 24]) put(x, 8, '?');
+    for (const x of [9, 11, 23]) put(x, 8, 'B');
+    for (const x of [4, 6, 14, 16, 20, 26, 28]) put(x, 1, 'B');
+  } else if (layoutId === 1) {
+    /* 双层平台：上层 3 问号砖 + 空中 2 金币 */
+    put(9, 8, '?'); put(11, 8, '?'); put(10, 8, 'B'); put(23, 8, '?');
+    put(8, 8, 'B'); put(24, 8, 'B');
+    put(17, 6, 'c'); put(18, 6, 'c');
+    for (const x of [6, 8, 10, 12, 14]) put(x, 4, 'B');
+    put(14, 8, 'B'); put(16, 8, 'B'); put(20, 8, 'B');
+  } else if (layoutId === 2) {
+    /* 金币阶梯：5 枚散币 + 纯装饰砖 */
+    put(6, 6, 'c'); put(7, 6, 'c'); put(14, 7, 'c'); put(15, 7, 'c'); put(26, 6, 'c');
+    for (const x of [4, 8, 12, 16, 20, 24, 28, 32]) put(x, 4, 'B');
+  } else {
+    /* 中央高台：5 枚金币（3 空中 + 2 问号砖） */
+    put(15, 5, 'c'); put(16, 5, 'c'); put(17, 5, 'c');
+    put(10, 8, '?'); put(24, 8, '?');
+    put(15, 8, 'B'); put(16, 8, 'B'); put(17, 8, 'B');
+    for (const x of [6, 8, 12, 20, 28, 30, 32]) put(x, 7, 'B');
+  }
   put(34, 10, 'p'); put(35, 10, 'p'); put(34, 11, 'p'); put(35, 11, 'p');
   grid = g; enemies = []; platforms = []; items = []; fireballs = []; particles = []; coinPops = []; popups = []; bumps = new Map();
   fxList = []; firebars = []; cannons = []; springs = []; winds = []; lavas = []; hammers = []; bossFires = [];
-  bossTipShown = true; levelMeta = { theme: 'cave', world: 'BONUS', name: '水管密室', variant: -1, layoutHash: 'bonus', motifs: 'pipe-bonus' };
+  bossTipShown = true;
+  levelMeta = { theme: 'cave', world: 'BONUS', name: '水管密室', variant: -1, layoutHash: 'bonus-' + layoutId, motifs: 'pipe-bonus', roomW: 40 };
   currentTheme = 'cave'; vine = null; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
   const p = player;
   p.x = 2.5 * TILE; p.y = 12 * TILE - p.h; p.vx = 0; p.vy = 0; p.onGround = true; p.ride = null; p.facing = 1; p.ducking = false; p.pipeHold = 0;
   camera.x = 0; paused = false; mode = 'play';
   resetInput(); setOverlay(null); ensureAudio(); if (settings.bgm) startBgm(); sfx.powerup();
-  showToast('进入水管密室：收集金币与道具，站上出口水管按住 ↓ 返回');
+  showToast('进入水管密室（本关第 ' + bonusVisits + '/' + PIPE_ROOM_MAX + ' 间）：收集 5 枚金币，耗时 +' + roomTimePenalty + ' 秒；站上出口水管按住 ' + keyLabel(firstKey('down')) + ' 返回');
 }
 function exitBonusRoom(silent) {
   if (!inBonusRoom || !bonusSnapshot) return;
@@ -3706,8 +3996,10 @@ function exitBonusRoom(silent) {
   coins = s.coins; lives = s.lives; rtaFrames = s.rtaFrames; combo = s.combo; timeBonus = s.timeBonus;
   pendingFireworks = s.pendingFireworks; fireworksLeft = s.fireworksLeft; fireworkTimer = s.fireworkTimer;
   mode = 'play'; paused = false; resetInput(); setOverlay(null); ensureAudio(); if (settings.bgm) startBgm();
-  if (!silent) showToast('离开水管密室，回到 ' + LEVEL_LIST[levelIndex].world + ' 继续冒险');
-  saveRun();
+  if (!silent) {
+    showToast('离开水管密室，回到 ' + LEVEL_LIST[levelIndex].world + ' 继续冒险（本关剩余密室次数 ' + Math.max(0, PIPE_ROOM_MAX - bonusVisits) + '）');
+    saveRun();
+  }
 }
 
 /* ---------- 玩家受伤 / 死亡 ---------- */
@@ -3744,6 +4036,7 @@ function killPlayer() {
   if (mode !== 'play' || godMode) return;
   if (inBonusRoom) exitBonusRoom(true);
   runStats.damaged = true;
+  speedrunValid = false;
   mode = 'dying'; deathTimer = 0;
   player.vy = -10.5; player.vx = 0; player.invuln = 0; player.hidden = false;
   if (player.y > VIEW_H) deathTimer = 90;
@@ -3909,11 +4202,12 @@ function stepPlayer() {
 
   /* 镜头前瞻 + 有限回退：朝右领先最多 42px，回头时可回退 20px，允许有限回头捡漏 */
   const look = p.facing > 0 ? Math.min(42, Math.max(0, p.vx) * 9) : -Math.min(20, Math.max(0, -p.vx) * 6);
-  const targetCam = clamp(p.x - 96 + look, 0, MAX_CAM_X);
+  const camMax = camLimit();
+  const targetCam = clamp(p.x - 96 + look, 0, camMax);
   const camDiff = targetCam - camera.x;
   if (camDiff > 0) camera.x += Math.min(camDiff, 4.6);
   else if (camDiff < 0) camera.x += Math.max(camDiff, -3.8);
-  camera.x = clamp(camera.x, 0, MAX_CAM_X);
+  camera.x = clamp(camera.x, 0, camMax);
 
   if (!inBonusRoom && p.x > CHECKPOINT_TILE * TILE && checkpoint < CHECKPOINT_TILE) {
     checkpoint = CHECKPOINT_TILE;
@@ -4676,6 +4970,12 @@ function stepAfterFlag() {
     const clearWait = 80 + pendingFireworks * 24;
     if (clearTimer === clearWait && !clearShown) {
       clearShown = true;
+      if (bossPractice) {
+        /* Boss 单练：跳过关卡奖励、成就、最佳用时、排行榜与存档记录 */
+        const pms = Math.round(rtaFrames * 1000 / 60);
+        setOverlay('clear', { score: score - timeBonus, coins, bonus: timeBonus, total: score, best: bestScore, rtaMs: pms, rtaBest: undefined, rtaNew: false, fireworks: 0, bossReward: '', practice: true });
+        return;
+      }
       levelClearRewards();
       saveBest();
       if (levelIndex >= LEVEL_LIST.length - 1) recordLeaderboard();
@@ -4698,7 +4998,15 @@ function stepAfterFlag() {
           /* 连战中场补给：每击破 1 场 +1 命（上限 9）与当前形态 1 格充能 */
           lives = Math.min(9, lives + 1);
           if (ATK_DEFS[player.power]) { grantSkillCharge(player.x + player.w / 2, player.y - 4, false); bossReward = '+1 命 · 1 格充能'; }
-          else bossReward = '+1 命 · 已满血';
+          else if (player.power === 'small') {
+            /* 无攻击形态：补给蘑菇直接变大（游戏没有血量系统，不再写「已满血」） */
+            const feet = player.y + player.h;
+            player.power = 'big'; player.h = 28; player.y = feet - 28; player.transform = 24;
+            bossReward = '+1 命 · 蘑菇（已变大）';
+          } else {
+            addScore(1000, player.x + player.w / 2, player.y - 6);
+            bossReward = '+1 命 · 蘑菇 +1000 分';
+          }
           rec = { best: undefined, isNew: false };
         }
       }
@@ -4754,12 +5062,17 @@ function step() {
     if (deathTimer > 110 || player.y > VIEW_H + 90) {
       lives -= 1;
       if (lives <= 0) {
-        const goMode = bossRush ? 'bossrush' : ngPlus ? 'ngplus' : 'normal';
-        mode = 'gameover'; runLocked = false;
-        clearSavedRun();
-        saveBest();
-        recordLeaderboard();
-        setOverlay('gameover', { score, coins, progress: clamp(Math.round((player.x / POLE_X) * 100), 0, 99), mode: goMode });
+        if (bossPractice) {
+          mode = 'gameover'; runLocked = false;
+          setOverlay('gameover', { score, coins, progress: 0, mode: 'practice' });
+        } else {
+          const goMode = bossRush ? 'bossrush' : ngPlus ? 'ngplus' : 'normal';
+          mode = 'gameover'; runLocked = false;
+          clearSavedRun();
+          saveBest();
+          recordLeaderboard();
+          setOverlay('gameover', { score, coins, progress: clamp(Math.round((player.x / POLE_X) * 100), 0, 99), mode: goMode });
+        }
       } else {
         /* 阵亡后保留攻击形态并只降 1 级（充能清零）；Lv.1 或大马里奥则退回小马里奥 */
         const dp = player;
@@ -4772,7 +5085,7 @@ function step() {
           dp.atkLv = 1;
           dp.atkCharge = 0;
         }
-        resetLevel(checkpoint > 0, true);
+        resetLevel(checkpoint > 0, true, true);
       }
     }
     return;
@@ -5136,6 +5449,7 @@ function drawBossFires(g, camX) {
       const h = 8 + (bf.t % 8 < 4 ? 4 : 0);
       px(g, sx, sy + 12 - h, bf.w, h, col[1]);
       px(g, sx + 3, sy + 14 - h, bf.w - 6, Math.max(2, h - 4), col[0]);
+      if (settings.colorblind) drawCbBadge(g, 'warn', sx + bf.w / 2, sy + 6 - h, 5);
       continue;
     }
     g.save();
@@ -5147,6 +5461,7 @@ function drawBossFires(g, camX) {
       px(g, 0, 0, bw, bh, col[1]); px(g, 2, 2, Math.max(2, bw - 4), Math.max(2, bh - 4), col[0]);
     }
     g.restore();
+    if (settings.colorblind) drawCbBadge(g, bf.ice ? 'ice' : bf.blue ? 'thunder' : 'fire', sx + bf.w / 2, sy - 6, 5);
   }
 }
 
@@ -5189,6 +5504,15 @@ function drawVine(g, camX) {
 
 /* ---------- 玩家 ---------- */
 function drawPlayer(g, camX) {
+  drawPlayerBase(g, camX);
+  if (!settings.colorblind || !player) return;
+  if (mode === 'dying' || player.hidden) return;
+  const kind = ATK_DEFS[player.power] ? player.power : (player.power === 'big' ? 'big' : null);
+  if (!kind) return;
+  /* 色弱模式：玩家头顶显示当前形态的形状徽标（安全色），避免只靠配色判断形态 */
+  drawCbBadge(g, kind, Math.round(player.x + player.w / 2 - camX), Math.round(player.y - 6), 4);
+}
+function drawPlayerBase(g, camX) {
   const p = player;
   if (p.hidden) return;
   if (mode === 'dying') {
@@ -5263,6 +5587,46 @@ function drawGiantEnemy(g, e, camX) {
   const dw = sw * scale, dh = sh * scale;
   g.drawImage(img, Math.round(e.x + e.w / 2 - dw / 2 - camX), Math.round(e.y + e.h - dh), dw, dh);
 }
+/* ---------- 色弱友好：Okabe-Ito 安全色 + 形状徽标 + 分段血条（不再只靠 CSS 滤镜） ---------- */
+const CB_COLORS = { fire: '#E69F00', ice: '#56B4E9', thunder: '#F0E442', boom: '#009E73', warn: '#D55E00', boss: '#CC79A7', big: '#FFFFFF', small: '#9A9A9A' };
+const CB_PATTERN = {
+  fire: ['00100', '01110', '11111', '00100', '00100'],
+  ice: ['00100', '01110', '11111', '01110', '00100'],
+  thunder: ['00111', '01100', '11111', '00110', '11100'],
+  boom: ['01110', '10001', '10001', '10001', '01110'],
+  warn: ['00100', '00100', '00100', '00000', '00100'],
+  boss: ['01010', '11111', '11111', '01110', '00100'],
+  big: ['00100', '00100', '11111', '00100', '00100'],
+  small: ['00000', '00100', '00100', '00100', '00000'],
+};
+function drawCbBadge(g, kind, cx, cy, size) {
+  const k = CB_PATTERN[kind] ? kind : 'warn';
+  const col = CB_COLORS[k];
+  const s = Math.max(4, Math.round(size || 6));
+  const x = Math.round(cx - s), y = Math.round(cy - s), d = s * 2;
+  g.save();
+  g.fillStyle = '#000000'; g.fillRect(x - 1, y - 1, d + 2, d + 2);
+  g.fillStyle = col; g.fillRect(x, y, d, d);
+  g.fillStyle = '#000000';
+  const cell = Math.max(1, Math.floor(d / 5));
+  const ox = x + Math.floor((d - cell * 5) / 2), oy = y + Math.floor((d - cell * 5) / 2);
+  const pat = CB_PATTERN[k];
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (pat[r][c] === '1') g.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+  g.restore();
+}
+function drawCbHpBar(g, bx, by, bw, hp, maxHp) {
+  const n = Math.max(1, Math.min(16, maxHp | 0));
+  const rem = Math.max(0, Math.min(n, hp | 0));
+  const gap = 1;
+  const segW = Math.max(1, Math.floor((bw - (n - 1) * gap) / n));
+  g.save();
+  g.fillStyle = '#000000'; g.fillRect(bx - 1, by - 1, bw + 2, 6);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i < rem ? '#FFFFFF' : '#4A4A4A';
+    g.fillRect(bx + i * (segW + gap), by, segW, 4);
+  }
+  g.restore();
+}
 function drawEnemy(g, e, camX) {
   if (e.giant && (e.type === 'goomba' || e.type === 'koopa') && e.state !== 'shell' && e.state !== 'shellSlide' && e.state !== 'frozen' && e.state !== 'flip') {
     drawGiantEnemy(g, e, camX);
@@ -5273,9 +5637,12 @@ function drawEnemy(g, e, camX) {
   if (e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp && e.state !== 'flip' && e.state !== 'squish' && !e.dead) {
     const bw = Math.max(14, Math.round(e.w));
     const bx = Math.round(e.x + e.w / 2 - bw / 2 - camX), by = Math.round(e.y - 7);
-    px(g, bx - 1, by - 1, bw + 2, 4, '#000000');
-    const pct = e.hp / e.maxHp;
-    px(g, bx, by, Math.max(1, Math.round(bw * pct)), 2, pct > 0.5 ? '#7ce0fc' : '#fcd800');
+    if (settings.colorblind) drawCbHpBar(g, bx, by, bw, e.hp, e.maxHp);
+    else {
+      px(g, bx - 1, by - 1, bw + 2, 4, '#000000');
+      const pct = e.hp / e.maxHp;
+      px(g, bx, by, Math.max(1, Math.round(bw * pct)), 2, pct > 0.5 ? '#7ce0fc' : '#fcd800');
+    }
   }
 }
 function _drawEnemy(g, e, camX) {
@@ -5290,8 +5657,12 @@ function _drawEnemy(g, e, camX) {
     g.restore();
     if (e.state === 'boss' && e.active) {
       const bw = 34, bx = sx - 2, by = sy - 10;
-      px(g, bx - 1, by - 1, bw + 2, 6, '#000000');
-      px(g, bx, by, Math.max(0, Math.round(bw * e.hp / e.maxHp)), 4, e.hp > 2 ? '#f83800' : '#fcd800');
+      if (settings.colorblind) drawCbHpBar(g, bx, by, bw, e.hp, e.maxHp);
+      else {
+        px(g, bx - 1, by - 1, bw + 2, 6, '#000000');
+        px(g, bx, by, Math.max(0, Math.round(bw * e.hp / e.maxHp)), 4, e.hp > 2 ? '#f83800' : '#fcd800');
+      }
+      if (settings.colorblind && e.tele > 0) drawCbBadge(g, 'warn', sx + 15, sy - 18, 5);
     }
     return;
   }
@@ -5504,6 +5875,15 @@ function drawBoomBlade(g, cx, cy, sc, spin) {
   g.restore();
 }
 function drawFireball(g, f, camX) {
+  drawFireballBase(g, f, camX);
+  if (settings.colorblind && f && CB_PATTERN[f.kind]) {
+    /* 色弱模式：每个弹体右上角叠加安全色+形状徽标，不依赖颜色区分火/冰/雷/镖 */
+    const bx = Math.round(f.x - camX + f.w / 2 + Math.min(10, Math.round(f.w / 2) + 4));
+    const by = Math.round(f.y + f.h / 2 - Math.min(10, Math.round(f.h / 2) + 4));
+    drawCbBadge(g, f.kind, bx, by, 4);
+  }
+}
+function drawFireballBase(g, f, camX) {
   const fr = Math.floor(gameTime / 3) % 4;
   const fx = Math.round(f.x - camX), fy = Math.round(f.y);
   const cx = Math.round(fx + f.w / 2), cy = Math.round(fy + f.h / 2);
@@ -5806,7 +6186,7 @@ function saveChecksum(str) {
   return ('00000000' + h.toString(16)).slice(-8);
 }
 function sanitizeSaveEntry(k, raw) {
-  if (typeof raw !== 'string' || raw.length > 200000) return null;
+  if (typeof raw !== 'string' || raw.length > 300000) return null;
   if (k === 'super-mario-classic-best') {
     if (!/^\d{1,9}$/.test(raw.trim())) return null;
     return String(Math.min(999999999, parseInt(raw.trim(), 10) || 0));
@@ -5827,17 +6207,10 @@ function sanitizeSaveEntry(k, raw) {
     if (typeof v.volume === 'number' && Number.isFinite(v.volume)) out.volume = Math.max(0, Math.min(1, v.volume));
     if (typeof v.difficulty === 'string' && Object.prototype.hasOwnProperty.call(DIFF, v.difficulty)) out.difficulty = v.difficulty;
     if (v.touchSize === 52 || v.touchSize === 64 || v.touchSize === 76) out.touchSize = v.touchSize;
-    /* 键位实际结构为 { 动作名: [键码数组] }，且 Esc 固定为菜单返回不可绑定 */
-    if (v.keys && typeof v.keys === 'object' && !Array.isArray(v.keys)) {
-      const ks = {};
-      for (const act of Object.keys(DEFAULT_KEYS)) {
-        if (Array.isArray(v.keys[act])) {
-          const arr = v.keys[act].filter((code) => typeof code === 'string' && code.length > 0 && code.length <= 32 && code !== 'Escape').slice(0, 4);
-          if (arr.length) ks[act] = arr;
-        }
-      }
-      if (Object.keys(ks).length) out.keys = ks;
-    }
+    if (v.touchUi === 'auto' || v.touchUi === 'on' || v.touchUi === 'off') out.touchUi = v.touchUi;
+    /* 键位：白名单 + 去重 + 跨动作冲突剔除 + 固定菜单键剔除 */
+    const ks = normalizeKeyBindings(v.keys);
+    if (ks) out.keys = ks;
     return JSON.stringify(out);
   }
   if (k === 'super-mario-classic-achv') {
@@ -5857,23 +6230,13 @@ function sanitizeSaveEntry(k, raw) {
     }
     return JSON.stringify(out);
   }
-  const cleanTop = (arr, diffFixed) => arr.filter((r) => r && typeof r === 'object').map((r) => {
-    const diff = diffFixed || (['easy', 'normal', 'hard'].includes(r.diff) ? r.diff : 'normal');
-    return {
-      score: Math.max(0, Math.min(999999999, Math.floor(Number(r.score) || 0))),
-      coins: Math.max(0, Math.floor(Number(r.coins) || 0)),
-      world: String(r.world || '').slice(0, 8),
-      date: String(r.date || '').slice(0, 32),
-      diff,
-    };
-  }).slice(0, 10);
   if (k === 'super-mario-classic-top') {
     if (!Array.isArray(v)) return null;
-    return JSON.stringify(cleanTop(v));
+    return JSON.stringify(normalizeTopEntries(v, null, 8, true));
   }
   if (k === 'super-mario-classic-top-ng') {
     if (!Array.isArray(v)) return null;
-    return JSON.stringify(cleanTop(v, 'ngplus'));
+    return JSON.stringify(normalizeTopEntries(v, 'ngplus', 8, true));
   }
   if (k === 'super-mario-classic-bossrush') {
     if (!v || typeof v !== 'object' || typeof v.ms !== 'number' || !Number.isFinite(v.ms) || v.ms <= 0) return null;
@@ -5884,7 +6247,7 @@ function sanitizeSaveEntry(k, raw) {
     const levelIndex = Math.max(0, Math.min(31, Math.floor(Number(v.levelIndex) || 0)));
     const allowedPower = ['small', 'big', 'fire', 'ice', 'thunder', 'boom'];
     const forms = ['fire', 'ice', 'thunder', 'boom'];
-    const runDiff = DIFF[v.runDifficulty] ? v.runDifficulty : 'normal';
+    const runDiff = (typeof v.runDifficulty === 'string' && Object.prototype.hasOwnProperty.call(DIFF, v.runDifficulty)) ? v.runDifficulty : 'normal';
     const formLv = {}, formCharge = {};
     for (const f of forms) {
       formLv[f] = Math.max(1, Math.min(9, Math.floor(Number(v.formLv && v.formLv[f]) || 1)));
@@ -5893,18 +6256,37 @@ function sanitizeSaveEntry(k, raw) {
     const power = allowedPower.includes(v.power) ? v.power : 'small';
     const bossRush = !!v.bossRush && levelIndex % 4 === 3;
     const ngPlus = !bossRush && !!v.ngPlus;
-    const checkpoint = v.checkpoint === 150 || v.checkpoint === 90 ? v.checkpoint : 0;
-    return JSON.stringify({
-      v: 1, levelIndex, score: Math.max(0, Math.min(999999999, Math.floor(Number(v.score) || 0))),
+    let checkpoint = 0;
+    const cp = Math.floor(Number(v.checkpoint) || 0);
+    if (!bossRush) {
+      if (cp === CHECKPOINT_TILE) checkpoint = CHECKPOINT_TILE;
+      else if (cp === 150 && DIFF[runDiff].checkpoint2) checkpoint = 150;
+    }
+    const rs = v.runStats && typeof v.runStats === 'object' && !Array.isArray(v.runStats)
+      ? { damaged: !!v.runStats.damaged, coinsTotal: Math.max(0, Math.min(99999, Math.floor(Number(v.runStats.coinsTotal) || 0))) }
+      : { damaged: false, coinsTotal: 0 };
+    let snapStr = null;
+    if (typeof v.snap === 'string' && v.snap.length > 0 && v.snap.length <= 220000) {
+      try {
+        const s = JSON.parse(v.snap);
+        if (typeof snapshotValidate === 'function' && snapshotValidate(s)) snapStr = JSON.stringify(s);
+      } catch (err) { snapStr = null; }
+    }
+    const out = {
+      v: 2, levelIndex, score: Math.max(0, Math.min(999999999, Math.floor(Number(v.score) || 0))),
       coins: Math.max(0, Math.min(99, Math.floor(Number(v.coins) || 0))),
       lives: Math.max(1, Math.min(9, Math.floor(Number(v.lives) || 1))),
-      checkpoint, timeLeft: Math.max(1, Math.min(999, Math.floor(Number(v.timeLeft) || 400))),
+      checkpoint, timeLeft: Math.max(1, Math.min(999, Number.isFinite(Number(v.timeLeft)) ? Number(v.timeLeft) : 400)),
       power, atkLv: Math.max(1, Math.min(9, Math.floor(Number(v.atkLv) || 1))),
       atkCharge: Math.max(0, Math.min(9, Math.floor(Number(v.atkCharge) || 0))),
       formLv, formCharge, bossRush, ngPlus, runDifficulty: runDiff,
       bossRushFrames: bossRush ? Math.max(0, Math.min(9999999, Math.floor(Number(v.bossRushFrames) || 0))) : 0,
+      rtaFrames: Math.max(0, Math.min(99999999, Math.floor(Number(v.rtaFrames) || 0))),
+      runStats: rs, speedrunValid: v.speedrunValid !== false,
       world: String(LEVEL_LIST[levelIndex].world), savedAt: Math.floor(Number(v.savedAt) || Date.now()),
-    });
+    };
+    if (snapStr) out.snap = snapStr;
+    return JSON.stringify(out);
   }
   return null;
 }
@@ -5915,24 +6297,27 @@ function showToast(text) {
   toastsEl.appendChild(el);
   setTimeout(() => { try { el.remove(); } catch (err) {} }, 2600);
 }
-let settingsReturn = 'title', achvReturn = 'title', helpReturn = 'title';
+let settingsReturn = 'title', achvReturn = 'title', helpReturn = 'title', leaderboardReturn = 'title';
 
 function leaderboardHtml(limit = 3, diff) {
-  const useDiff = diff || settings.difficulty;
-  const board = leaderboard.filter((r) => (r.diff || 'normal') === useDiff);
-  const title = '本地排行榜 · ' + DIFF[useDiff].label + ' TOP ' + Math.min(limit, board.length);
+  const useDiff = (typeof diff === 'string' && Object.prototype.hasOwnProperty.call(DIFF, diff)) ? diff : settings.difficulty;
+  const board = leaderboard.filter((r) => (r.diff || 'normal') === useDiff).sort((a, b) => b.score - a.score);
+  const lim = Math.max(1, Math.min(8, limit | 0 || 3));
+  const title = '本地排行榜 · ' + DIFF[useDiff].label + ' TOP ' + Math.min(lim, board.length);
   if (!board.length) return '<div class="leaderboard"><div class="lb-title">' + title + '</div><div class="lb-empty">这个难度还没有记录，快去冲榜吧</div></div>';
-  const rows = board.slice(0, limit).map((r, i) =>
+  const rows = board.slice(0, lim).map((r, i) =>
     '<div class="lb-row"><span class="lb-rank">' + (i + 1) + '</span><span class="lb-world">' + (r.world || '1-1') + '</span><b>' + pad(r.score, 6) + '</b></div>'
   ).join('');
   return '<div class="leaderboard"><div class="lb-title">' + title + '</div>' + rows + '</div>';
 }
 function ngLeaderboardHtml(limit = 3) {
-  if (!ngLeaderboard.length) return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜</div><div class="lb-empty">还没有二周目通关记录</div></div>';
-  const rows = ngLeaderboard.slice(0, limit).map((r, i) =>
+  const lim = Math.max(1, Math.min(8, limit | 0 || 3));
+  const board = ngLeaderboard.slice().sort((a, b) => b.score - a.score);
+  if (!board.length) return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 · TOP 0</div><div class="lb-empty">还没有二周目通关记录</div></div>';
+  const rows = board.slice(0, lim).map((r, i) =>
     '<div class="lb-row"><span class="lb-rank">' + (i + 1) + '</span><span class="lb-world">' + (r.world || '8-4') + '</span><b>' + pad(r.score, 6) + '</b></div>'
   ).join('');
-  return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 TOP ' + Math.min(limit, ngLeaderboard.length) + '</div>' + rows + '</div>';
+  return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 TOP ' + Math.min(lim, board.length) + '</div>' + rows + '</div>';
 }
 
 function setOverlay(kind, data = {}) {
@@ -5963,14 +6348,16 @@ function setOverlay(kind, data = {}) {
       '<div class="level-select classic-grid">' + lvBtns + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn ghost small" data-action="boss-rush" type="button">BOSS RUSH 连战</button>' +
+      '<button class="btn ghost small" data-action="open-practice" type="button">Boss 单练</button>' +
       (hasAchv('all_clear') ? '<button class="btn ghost small" data-action="ng-plus" type="button">二周目 NG+</button>' : '') +
       '</div>' +
       '<div class="btn-row">' +
       '<button class="btn ghost small" data-action="open-help" type="button">玩法说明</button>' +
       '<button class="btn ghost small" data-action="open-settings" type="button">设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
+      '<button class="btn ghost small" data-action="open-leaderboard" type="button">完整排行榜</button>' +
       '</div>' +
-      '<div class="tip">Enter / A 默认恢复上局或继续进度 · 1–8 跳至世界起点 · 32 关独立 Remix 布局+每世界专属机关+4 条隐藏藤蔓与水管密室 · BOSS RUSH 连战 8 场库巴' + (bossRushBest ? '（全程最佳 ' + fmtRta(bossRushBest.ms) + '）' : '') + ' · 全通关解锁二周目 NG+</div>' +
+      '<div class="tip">Enter / A 默认恢复上局或继续进度 · 1–8 跳至世界起点 · 32 关独立 Remix 布局+每世界专属机关+4 条隐藏藤蔓 · 每关最多 2 间水管密室（各 5 金币）· BOSS RUSH 连战 8 场库巴' + (bossRushBest ? '（全程最佳 ' + fmtRta(bossRushBest.ms) + '）' : '') + ' · 全通关解锁二周目 NG+</div>' +
       leaderboardHtml(3, settings.difficulty) +
       '</div>';
   } else if (kind === 'pause') {
@@ -6008,6 +6395,7 @@ function setOverlay(kind, data = {}) {
       '<div class="set-row"><span>背景音乐</span>' + seg('bgm', [[true, '开'], [false, '关']]) + '</div>' +
       '<div class="set-row"><span>音效</span>' + seg('sfx', [[true, '开'], [false, '关']]) + '</div>' +
       '<div class="set-row"><span>难度</span>' + seg('difficulty', [['easy', '简单'], ['normal', '普通'], ['hard', '困难']]) + '</div>' +
+      '<div class="set-row"><span>触屏按键显示</span>' + seg('touchUi', [['auto', '自动'], ['on', '开'], ['off', '关']]) + '</div>' +
       '<div class="set-row"><span>触屏按键大小</span>' + tseg + '</div>' +
       '<div class="set-row"><span>触屏跑/跳位置互换</span>' + seg('touchSwap', [[false, '默认'], [true, '互换']]) + '</div>' +
       '<div class="set-row"><span>手柄 A/B 互换（A 技能 / B 跳）</span>' + seg('gpSwap', [[false, '默认'], [true, '互换']]) + '</div>' +
@@ -6019,7 +6407,7 @@ function setOverlay(kind, data = {}) {
       keyRow('left', '左移动') + keyRow('right', '右移动') + keyRow('down', '下蹲 / 进水管') + keyRow('jump', '跳跃') + keyRow('run', '加速 / 技能') +
       keyRow('pause', '暂停 / 返回') + keyRow('mute', '全部静音') + keyRow('dev', '开发者模式') +
       '</div>' +
-      '<div class="tip">难度每局开始时锁定：本局 <b>' + (runLocked ? DIFF[runDifficulty].label + '（修改将在下一局生效）' : '未开局') + '</b>。简单 5 命+2 检查点+关底补给；普通 3 命+2 检查点；困难 2 命+敌人 1.5 倍血+更多敌人+无第二检查点+额外场地机关。触屏为「◀ ▶ ▼ + 跑/跳」固定布局，手柄支持十字键/左摇杆全菜单导航，Enter/A 确认、Esc/B 返回。</div>' +
+      '<div class="tip">难度每局开始时锁定：本局 <b>' + (runLocked ? DIFF[runDifficulty].label + '（修改将在下一局生效）' : '未开局') + '</b>。简单 5 命+2 检查点+关底补给；普通 3 命+2 检查点；困难 2 命+敌人 1.5 倍血+更多敌人+无第二检查点+额外场地机关。触屏为「◀ ▶ ▼ + 跑/跳」固定布局（自动：仅手机/平板等粗指针设备显示；带触屏笔记本用键鼠不显示，可手动设「开」）；手柄支持十字键/左摇杆全菜单导航，Enter/A 确认、Esc/B 返回。色弱高对比会同时启用色盲安全配色、弹体形状标识与分段血条。</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="close-settings" type="button">完成</button>' +
       '<button class="btn ghost small" data-action="export-save" type="button">导出存档</button>' +
@@ -6033,16 +6421,16 @@ function setOverlay(kind, data = {}) {
       '<h2 class="panel-title">玩法说明</h2>' +
       '<div class="story-box" style="max-width:min(540px,92vw);font-size:12.5px;line-height:1.7">' +
       '<div><b>操作</b>：' + keyLabel(firstKey('left')) + '/' + keyLabel(firstKey('right')) + ' 移动 · ' + keyLabel(firstKey('down')) + ' 下蹲/进水管 · ' + keyLabel(firstKey('jump')) + ' 跳跃 · ' + keyLabel(firstKey('run')) + ' 加速并发射攻击 · ' + keyLabel(firstKey('pause')) + ' 暂停（Esc 固定为菜单返回/暂停）· ' + keyLabel(firstKey('mute')) + ' 静音 · ' + keyLabel(firstKey('dev')) + ' 开发者模式。设置内可给键盘改键（含暂停/静音/开发者），Esc/Enter 固定为菜单返回/确认；手柄 A 确认、B 返回，方向键/左摇杆导航全菜单；触屏支持 ◀ ▶ ▼ + 跑/跳互换。</div>' +
-      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能并加分，重甲/空中敌人双倍充能，鼓励用技能清场。</div>' +
+      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能与额外分数，重甲/空中敌人双倍充能；除城堡外每关追加 1 个技能试炼目标（飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），让四形态有明确用武之地。</div>' +
       '<div><b>元素克制</b>：火克食人花、雷克乌贼/红鱼、冰克刺甲龟、回旋镖破刺刺龟甲（额外伤害+克制奖励分）；刺甲龟免疫火焰。</div>' +
-      '<div><b>四形态独立成长</b>：火焰/冰冻/雷电/回旋镖各自保存等级与充能，换形态读取各自进度；同色花充能升 1 级（Lv.1→9 共需 2/2/2/2/3/3/3/4 朵），达到世界上限后多余花可储存充能（最多 +2 溢出），满溢转分数。</div>' +
+      '<div><b>四形态独立成长</b>：火焰/冰冻/雷电/回旋镖各自保存等级与充能，换形态读取各自进度；同色花充能升 1 级（Lv.1→9 共需 2/2/2/2/3/3/3/4 朵），达到世界上限后多余花可储存充能（最多 +2 溢出），满溢转分数。切换形态不再跳级追赶：若目标形态落后最高形态 2 级以上，只补 1 格充能，不清空原有充能。</div>' +
       '<div><b>世界等级上限</b>：世界 1 即可升到 Lv.4，每过一个世界 +1，世界 7 解锁 Lv.9；受击/阵亡只降 1 级并保留形态（充能清零），Lv.1 再受击/阵亡才退回小马里奥。</div>' +
-      '<div><b>32 关与秘密路线</b>：8 套基础骨架 + 每关独立 Remix 布局与砖块元素 + 每世界专属机关（W2/W5/天空 上升气流、W4/冰封 弹簧、W7/W8 火棒+炮台、城堡竞技场移动平台差异化）；1-1、2-1、5-1、7-1 藏有 V 藤蔓砖进入 Warp Zone 跳关。</div>' +
-      '<div><b>下蹲与水管密室</b>：大马里奥站在地面按住 ' + keyLabel(firstKey('down')) + ' 可下蹲（钻矮通道/缩小碰撞箱），水下按住加速下沉；站在任意竖直水管口上按住 ' + keyLabel(firstKey('down')) + ' 约 0.4 秒进入「水管密室」收集金币与花块，站上出口水管再按住 ' + keyLabel(firstKey('down')) + ' 返回；每根水管每关只能进一次。</div>' +
-      '<div><b>水管密室与成长追赶</b>：切换攻击形态时若该形态等级落后最高形态 2 级以上，会自动追赶到「最高形态 -1」，不用从头再练；元素克制额外伤害随当前形态 Lv.1/4/7 提升为 1/2/3 并加奖励分。</div>' +
-      '<div><b>8 场 Boss 与挑战</b>：8 世界库巴拥有 8 套 AI 流派（冲撞/落雨/震地/追踪/冰锥/环爆/终章三阶段）与攻击前摇预警，每个城堡竞技场带不同的移动平台；标题页 BOSS RUSH 可连续挑战 8 场，每击破 1 场中场补给 +1 命与当前形态 1 格充能，最佳用时按 8 场全程累计；失败后可直接「重新挑战 BOSS RUSH」不会退回普通模式。全通关后解锁二周目 NG+（敌人血量 +1、速度 +8%）。</div>' +
+      '<div><b>32 关与秘密路线</b>：8 套基础骨架 + 每关独立 Remix 布局与砖块元素 + 每世界专属机关（W2/W5/天空 上升气流、W4/冰封 弹簧、W7/W8 火棒+炮台、城堡竞技场宽平台+各世界专属竞技场机关）；1-1、2-1、5-1、7-1 藏有 V 藤蔓砖进入 Warp Zone 跳关。NG+ 在深坑上追加移动平台、更多精英与更密集机关，不是单纯加数值。</div>' +
+      '<div><b>下蹲与水管密室</b>：大马里奥站在地面按住 ' + keyLabel(firstKey('down')) + ' 可下蹲（钻矮通道/缩小碰撞箱），水下按住加速下沉；站在任意竖直水管口上按住 ' + keyLabel(firstKey('down')) + ' 约 0.4 秒进入「水管密室」：每关最多探索 2 间，每间有 4 种不同小房间之一，共 5 枚金币（无花块），进入消耗 5 秒（关卡时间与速通计时各 +5 秒），站上出口水管再按住 ' + keyLabel(firstKey('down')) + ' 返回；每根水管每关只能进一次。</div>' +
+      '<div><b>元素克制</b>：火克食人花、雷克乌贼/红鱼、冰克刺甲龟、回旋镖破刺刺龟甲，额外伤害随当前形态 Lv.1/4/7 提升为 1/2/3 并加奖励分。</div>' +
+      '<div><b>8 场 Boss 与挑战</b>：8 世界库巴拥有 8 套 AI 流派（冲撞/落雨/震地/追踪/冰锥/环爆/终章三阶段）与攻击前摇预警；每个城堡竞技场都有可跳上去的加宽平台（约 72–96px），并按世界加入升降台、弹簧、上升气流、竞技场火棒或炮台等专属机关。标题页 BOSS RUSH 可连续挑战 8 场，每击破 1 场中场补给 +1 命与当前形态 1 格充能（无形态时补给蘑菇变大/加分），最佳用时按 8 场全程累计；失败后可直接「重新挑战 BOSS RUSH」不会退回普通模式。全通关后解锁二周目 NG+（敌人血量 +1、速度 +8%、深坑移动平台与额外精英）。</div>' +
       '<div><b>难度与镜头</b>：简单/普通/困难改变生命、敌人血量/数量、Boss 节奏、检查点（简单/普通有第二检查点）与关底补给；镜头可前瞻 42px 并有限回退，允许回头捡漏。</div>' +
-      '<div><b>存档</b>：设置内可导出/导入 v2 JSON 存档（含版本校验、字段白名单、数值净化与校验和，损坏存档会被拒绝）。</div>' +
+      '<div><b>存档与排行榜</b>：设置内可导出/导入 v2 JSON 存档（含版本校验、字段白名单、数值净化与校验和，损坏存档会被拒绝）。当前局自动存档保存完整关卡快照（砖块、敌人、已探索水管、计时、无伤状态），刷新/读档不能重复刷金币或重置速通计时；旧版仅有数值的存档不记录速通与无伤。排行榜按简单/普通/困难/NG+ 各自独立 TOP 8，可从标题页「完整排行榜」查看。音乐暂停或静音恢复后会从原位置继续。</div>' +
       '</div>' +
       '</div>' +
       '<div class="btn-row"><button class="btn" data-action="close-help" type="button">知道了</button></div>' +
@@ -6059,7 +6447,34 @@ function setOverlay(kind, data = {}) {
       '<div class="tip">累计踩踏 ' + (achv.stomps || 0) + ' 次 · 已通关：' + (progress.cleared.length ? progress.cleared.join(' / ') : '无') + '</div>' +
       '<button class="btn" data-action="close-achv" type="button">返回</button>' +
       '</div>';
+  } else if (kind === 'leaderboard') {
+    const boards = ['easy', 'normal', 'hard'].map((k) => leaderboardHtml(8, k)).join('') + ngLeaderboardHtml(8);
+    html = '<div class="panel lb-panel">' +
+      '<div class="kicker">LOCAL LEADERBOARDS</div>' +
+      '<h2 class="panel-title">本地排行榜</h2>' +
+      boards +
+      '<div class="tip">简单 / 普通 / 困难各自独立 TOP 8，互不挤占；二周目 NG+ 单独记录 TOP 8。刷新页面或回标题后仍可在此查看。</div>' +
+      '<button class="btn" data-action="close-leaderboard" type="button">返回</button>' +
+      '</div>';
   } else if (kind === 'clear') {
+    if (data.practice) {
+      html = '<div class="panel">' +
+        '<div class="kicker">BOSS PRACTICE · ' + cur.world + '</div>' +
+        '<h2 class="panel-title gold">' + cur.world + ' 单练完成！</h2>' +
+        '<div class="stats">' +
+        '<div><span>得分</span><b>' + pad(data.score, 6) + '</b></div>' +
+        '<div><span>金币</span><b>x ' + pad(data.coins, 2) + '</b></div>' +
+        '<div><span>单练用时</span><b>' + fmtRta(data.rtaMs) + '</b></div>' +
+        '<div class="total"><span>总分</span><b>' + pad(data.total, 6) + '</b></div>' +
+        '</div>' +
+        '<div class="story-box">Boss 单练完成！本模式不计入排行榜、成就、速通最佳与当前局存档，可反复挑任意世界库巴练习。</div>' +
+        '<div class="btn-row">' +
+        '<button class="btn" data-action="practice-again" type="button">再练一次</button>' +
+        '<button class="btn ghost" data-action="back-title" type="button">返回标题</button>' +
+        '</div>' +
+        '<div class="tip">Boss 单练 · 当前难度 ' + DIFF[runDifficulty].label + '（沿用设置难度，可在设置里调整）</div>' +
+        '</div>';
+    } else {
     const finalLevel = bossRush ? levelIndex >= 28 : levelIndex >= LEVEL_LIST.length - 1;
     const nextIdx = bossRush ? levelIndex + 4 : levelIndex + 1;
     const nextLv = finalLevel ? null : LEVEL_LIST[nextIdx];
@@ -6091,6 +6506,19 @@ function setOverlay(kind, data = {}) {
       '<div class="tip">' + (finalLevel ? '最高分 ' + pad(data.best || 0, 6) + (bossRush ? ' · BOSS RUSH 完成（全程计时记入最佳）' : ngPlus ? ' · 已记入二周目排行榜' : ' · 已记入本地排行榜 · 难度 ' + DIFF[runDifficulty].label) : (bossRush ? '下一场：' + nextLv.world + ' ' + nextLv.name + ' · 中场补给已到账，继续连战' : '下一关：' + nextLv.world + ' ' + nextLv.name + ' · 强化状态保留')) + '</div>' +
       (!bossRush && finalLevel ? (ngPlus ? ngLeaderboardHtml(3) : leaderboardHtml(3, runDifficulty)) : '') +
       '</div>';
+    }
+  } else if (kind === 'practice') {
+    const btns = Array.from({ length: 8 }, (_, i) => {
+      const w = i + 1, lv = LEVEL_LIST[i * 4 + 3];
+      return '<button class="level-btn" data-action="practice-boss" data-world="' + w + '" type="button"><b>' + lv.world + '</b><span>' + lv.name + '</span></button>';
+    }).join('');
+    html = '<div class="panel warp-panel">' +
+      '<div class="kicker">BOSS PRACTICE · 8 WORLDS</div>' +
+      '<h2 class="panel-title gold">Boss 单练</h2>' +
+      '<div class="tip">选择一位世界库巴单独练习：直接进入对应城堡竞技场，不计排行榜、成就、速通最佳与当前局存档，可反复重练。</div>' +
+      '<div class="level-select">' + btns + '</div>' +
+      '<div class="btn-row"><button class="btn ghost" data-action="back-title" type="button">返回标题</button></div>' +
+      '</div>';
   } else if (kind === 'warp') {
     /* 原版 Warp Zone：从当前世界起可跳到后续最多 3 个世界的起点（1-1 藤蔓 → 2/3/4 世界） */
     const curW = parseInt(cur.world, 10) || 1;
@@ -6110,10 +6538,10 @@ function setOverlay(kind, data = {}) {
       '</div>';
   } else if (kind === 'gameover') {
     const goMode = data.mode || 'normal';
-    const goTitle = goMode === 'bossrush' ? 'BOSS RUSH 失败' : goMode === 'ngplus' ? 'NG+ 失败' : '游戏结束';
-    const retryLabel = goMode === 'bossrush' ? '重新挑战 BOSS RUSH' : goMode === 'ngplus' ? '重新挑战 NG+' : '再来一局';
+    const goTitle = goMode === 'bossrush' ? 'BOSS RUSH 失败' : goMode === 'ngplus' ? 'NG+ 失败' : goMode === 'practice' ? 'Boss 单练结束' : '游戏结束';
+    const retryLabel = goMode === 'bossrush' ? '重新挑战 BOSS RUSH' : goMode === 'ngplus' ? '重新挑战 NG+' : goMode === 'practice' ? '再练一次' : '再来一局';
     html = '<div class="panel">' +
-      '<div class="kicker">' + (goMode === 'bossrush' ? 'BOSS RUSH FAILED' : goMode === 'ngplus' ? 'NG+ FAILED' : 'GAME OVER') + '</div>' +
+      '<div class="kicker">' + (goMode === 'bossrush' ? 'BOSS RUSH FAILED' : goMode === 'ngplus' ? 'NG+ FAILED' : goMode === 'practice' ? 'BOSS PRACTICE' : 'GAME OVER') + '</div>' +
       '<h2 class="panel-title red">' + goTitle + '</h2>' +
       '<div class="stats">' +
       '<div><span>得分</span><b>' + pad(data.score, 6) + '</b></div>' +
@@ -6127,7 +6555,7 @@ function setOverlay(kind, data = {}) {
       '<button class="btn" data-action="retry-mode" data-mode="' + goMode + '" type="button">' + retryLabel + '</button>' +
       '<button class="btn ghost" data-action="back-title" type="button">返回标题</button>' +
       '</div>' +
-      '<div class="tip">' + (goMode === 'bossrush' ? 'BOSS RUSH 会从第 1 场重新开始；也可以先回标题整备。' : goMode === 'ngplus' ? 'NG+ 会从 1-1 重新开始；也可以先回标题整备。' : '别灰心，旗杆就在前面！') + '</div>' +
+      '<div class="tip">' + (goMode === 'bossrush' ? 'BOSS RUSH 会从第 1 场重新开始；也可以先回标题整备。' : goMode === 'ngplus' ? 'NG+ 会从 1-1 重新开始；也可以先回标题整备。' : goMode === 'practice' ? 'Boss 单练不计入排行榜、成就与速通；可以再练一次或回标题。' : '别灰心，旗杆就在前面！') + '</div>' +
       (goMode === 'normal' ? leaderboardHtml(3, runDifficulty) : '') +
       '</div>';
   }
@@ -6158,7 +6586,14 @@ overlayEl.addEventListener('click', (e) => {
     const m = btn.dataset.mode || 'normal';
     if (m === 'bossrush') startBossRush();
     else if (m === 'ngplus') startNgPlus();
+    else if (m === 'practice' || bossPractice) startBossPractice(bossPracticeWorld);
     else startNewRun(levelIndex);
+  } else if (action === 'open-practice') {
+    setOverlay('practice');
+  } else if (action === 'practice-boss') {
+    startBossPractice(parseInt(btn.dataset.world, 10) || 1);
+  } else if (action === 'practice-again') {
+    startBossPractice(bossPracticeWorld);
   } else if (action === 'back-title') {
     returnToTitle();
   } else if (action === 'boss-rush') {
@@ -6177,6 +6612,11 @@ overlayEl.addEventListener('click', (e) => {
     saveSettings(); applySettings();
     if (typeof layout === 'function') layout();
     setOverlay('settings');
+  } else if (action === 'open-leaderboard') {
+    leaderboardReturn = 'title';
+    setOverlay('leaderboard');
+  } else if (action === 'close-leaderboard') {
+    setOverlay(leaderboardReturn || 'title');
   } else if (action === 'locked') {
     showToast('通关上一关后解锁这一关');
   } else if (action === 'next') startNextLevel();
@@ -6260,8 +6700,9 @@ overlayEl.addEventListener('click', (e) => {
     const key = action.slice(4);
     const v = btn.dataset.val;
     if (key === 'bgm' || key === 'sfx' || key === 'crt' || key === 'devMode' || key === 'reduceFx' || key === 'colorblind' || key === 'gpSwap' || key === 'touchSwap') settings[key] = v === 'true';
+    else if (key === 'touchUi') { if (v === 'auto' || v === 'on' || v === 'off') settings.touchUi = v; }
     else if (key === 'difficulty') {
-      if (DIFF[v]) {
+      if (Object.prototype.hasOwnProperty.call(DIFF, v)) {
         settings.difficulty = v;
         if (runLocked) showToast('难度已设为「' + DIFF[v].label + '」：将在下一局生效（本局锁定 ' + DIFF[runDifficulty].label + '）');
       }
@@ -6285,15 +6726,19 @@ overlayEl.addEventListener('input', onVolInput);
 overlayEl.addEventListener('change', onVolInput);
 function confirmOverlay() {
   ensureAudio();
-  if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help') return;
+  if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help' || overlayKind === 'leaderboard') return;
   if (overlayKind === 'title') {
     if (savedRun) restoreSavedRun();
     else startNewRun(progress.unlocked > 0 ? clamp(progress.unlocked, 0, LEVEL_LIST.length - 1) : 0);
   } else if (overlayKind === 'gameover') {
-    if (bossRush) startBossRush();
+    if (bossPractice) startBossPractice(bossPracticeWorld);
+    else if (bossRush) startBossRush();
     else if (ngPlus) startNgPlus();
     else startNewRun(levelIndex);
+  } else if (overlayKind === 'practice') {
+    returnToTitle();
   } else if (overlayKind === 'clear') {
+    if (bossPractice) { returnToTitle(); return; }
     if (bossRush) {
       if (levelIndex < 28) startNextLevel(); else returnToTitle();
     } else if (ngPlus) {
@@ -6304,14 +6749,14 @@ function confirmOverlay() {
 }
 function returnToTitle() {
   /* 回到干净的标题场景：沿用初始 1-1 背景，不保留上一局战斗状态 */
-  bossRush = false; ngPlus = false; runLocked = false;
+  bossRush = false; ngPlus = false; bossPractice = false; bossPracticeWorld = 1; runLocked = false;
   const lv = buildLevel(0);
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms; items = []; fireballs = []; particles = []; coinPops = []; popups = [];
   bumps = new Map(); fxList = []; firebars = lv.firebars || []; cannons = lv.cannons || []; springs = lv.springs || []; winds = lv.winds || [];
   lavas = lv.lavas || []; hammers = lv.hammers || []; bossFires = []; bossTipShown = false;
   levelMeta = lv; currentTheme = lv.theme; flagY = 56; flagPhase = 0; flagTimer = 0; clearTimer = 0; deathTimer = 0; clearShown = false;
   vine = null; camera.x = 0; player = makePlayer(2 * TILE); levelIndex = 0; checkpoint = 0;
-  inBonusRoom = false; bonusSnapshot = null; usedPipes = new Set(); pipeCooldown = 0;
+  inBonusRoom = false; bonusSnapshot = null; usedPipes = new Set(); bonusVisits = 0; pipeCooldown = 0;
   mode = 'title'; paused = false; overlayKind = null; runLocked = false; runDifficulty = settings.difficulty;
   bossRush = false; ngPlus = false; bossRushFrames = 0; rtaFrames = 0;
   resetInput(); stopBgm(); setOverlay('title'); updateRtaLabel(); if (typeof layout === 'function') layout();
@@ -6324,7 +6769,7 @@ function togglePause(force) {
   paused = next;
   resetInput();
   if (paused) { saveRun(); stopBgm(); setOverlay('pause'); }
-  else { startBgm(); setOverlay(null); }
+  else { startBgm(true); setOverlay(null); }
 }
 function toggleMute() {
   muted = !muted;
@@ -6332,7 +6777,7 @@ function toggleMute() {
   saveSettings();
   muteBtn.textContent = muted ? '总声音 关' : '总声音 开';
   if (muted) stopBgm();
-  else if (mode === 'play' && !paused && settings.bgm) startBgm();
+  else if (mode === 'play' && !paused && settings.bgm) startBgm(true);
   showToast(muted ? '全部声音已静音（BGM + 音效）' : '全部声音已开启');
 }
 muteBtn.addEventListener('click', () => {
@@ -6587,13 +7032,34 @@ function menuButtons() {
   if (!overlayKind) return [];
   return Array.from(overlayEl.querySelectorAll('button[data-action]')).filter((b) => b.offsetParent !== null && b.dataset.action !== 'locked' && !b.disabled);
 }
+function focusMenuEl(el) {
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (err) { try { el.focus(); } catch (e2) {} }
+  /* 焦点跟随滚动：只滚动弹窗内部的可滚动容器（.set-panel/.achv-grid/#overlay），
+     不用 scrollIntoView，避免 overflow:hidden 的 #stage 被程序化滚动导致画布/覆盖层错位 */
+  let box = el.parentElement;
+  while (box && box !== overlayEl) {
+    const cs = getComputedStyle(box);
+    if (/(auto|scroll)/.test(cs.overflowY) && box.scrollHeight > box.clientHeight + 1) {
+      const br = box.getBoundingClientRect(), er = el.getBoundingClientRect(), pad = 6;
+      if (er.top < br.top + pad) box.scrollTop -= (br.top + pad - er.top);
+      else if (er.bottom > br.bottom - pad) box.scrollTop += (er.bottom - (br.bottom - pad));
+    }
+    box = box.parentElement;
+  }
+  if (overlayEl && overlayEl.contains(el)) {
+    const br = overlayEl.getBoundingClientRect(), er = el.getBoundingClientRect(), pad = 6;
+    if (er.top < br.top + pad) overlayEl.scrollTop -= (br.top + pad - er.top);
+    else if (er.bottom > br.bottom - pad) overlayEl.scrollTop += (er.bottom - (br.bottom - pad));
+  }
+}
 function focusMenuFirst() {
   const btns = menuButtons();
   if (!btns.length) return null;
   const cur = btns.find((b) => b.classList.contains('focus')) || btns[0];
   btns.forEach((b) => b.classList.remove('focus'));
   cur.classList.add('focus');
-  try { cur.focus({ preventScroll: true }); } catch (err) {}
+  focusMenuEl(cur);
   return cur;
 }
 function moveMenuFocus(dx, dy) {
@@ -6605,7 +7071,7 @@ function moveMenuFocus(dx, dy) {
     cur = btns.find((b) => b.classList.contains('primary')) || btns[0];
     btns.forEach((b) => b.classList.remove('focus'));
     cur.classList.add('focus');
-    try { cur.focus({ preventScroll: true }); } catch (err) {}
+    focusMenuEl(cur);
     return;
   }
   const r = cur.getBoundingClientRect();
@@ -6629,7 +7095,7 @@ function moveMenuFocus(dx, dy) {
   if (best) {
     cur.classList.remove('focus');
     best.classList.add('focus');
-    try { best.focus({ preventScroll: true }); } catch (err) {}
+    focusMenuEl(best);
     ensureAudio();
     if (sfx.ui) { try { sfx.ui(); } catch (err) {} }
   }
@@ -6642,13 +7108,16 @@ function activateMenuFocus() {
   if (overlayKind === 'title' || overlayKind === 'gameover' || overlayKind === 'clear' || overlayKind === 'pause') { confirmOverlay(); return true; }
   if (overlayKind === 'settings' || overlayKind === 'achv') { setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn); return true; }
   if (overlayKind === 'help') { setOverlay(helpReturn); return true; }
+  if (overlayKind === 'leaderboard') { setOverlay(leaderboardReturn || 'title'); return true; }
   return false;
 }
 function backMenu() {
   ensureAudio();
   if (!overlayKind) return;
   if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help') setOverlay(overlayKind === 'settings' ? settingsReturn : overlayKind === 'help' ? helpReturn : achvReturn);
+  else if (overlayKind === 'leaderboard') setOverlay(leaderboardReturn || 'title');
   else if (overlayKind === 'warp') closeWarp();
+  else if (overlayKind === 'practice') returnToTitle();
   else if (overlayKind === 'pause') togglePause(false);
   else if (overlayKind === 'gameover' || overlayKind === 'clear') returnToTitle();
 }
@@ -6712,6 +7181,7 @@ window.addEventListener('keydown', (e) => {
   if (rebindAction) {
     e.preventDefault();
     if (code === 'Escape') { rebindAction = null; setOverlay('settings'); showToast('已取消改键'); return; }
+    if (!isBindableKey(code)) { rebindAction = null; setOverlay('settings'); showToast('该按键不可绑定：Enter / Esc 为固定菜单键，请选择字母、数字、方向键或功能键'); return; }
     const act = rebindAction; rebindAction = null;
     const wasKeys = settings.keys || DEFAULT_KEYS;
     settings.keys = JSON.parse(JSON.stringify(DEFAULT_KEYS));
@@ -6747,7 +7217,9 @@ window.addEventListener('keydown', (e) => {
     if (overlayKind) {
       e.preventDefault();
       if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help') { setOverlay(overlayKind === 'settings' ? settingsReturn : overlayKind === 'help' ? helpReturn : achvReturn); return; }
+      if (overlayKind === 'leaderboard') { setOverlay(leaderboardReturn || 'title'); return; }
       if (overlayKind === 'warp') { closeWarp(); return; }
+      if (overlayKind === 'practice') { returnToTitle(); return; }
       if (overlayKind === 'pause') { togglePause(false); return; }
       if (overlayKind === 'title') return;
       if (overlayKind === 'gameover' || overlayKind === 'clear') { returnToTitle(); return; }
@@ -6760,9 +7232,9 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (overlayKind) {
       e.preventDefault();
-      if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help' || overlayKind === 'warp') {
+      if (overlayKind === 'settings' || overlayKind === 'achv' || overlayKind === 'help' || overlayKind === 'warp' || overlayKind === 'leaderboard') {
         const cur = menuButtons().find((b) => b.classList.contains('focus'));
-        if (cur) cur.click(); else { ensureAudio(); if (overlayKind === 'settings' || overlayKind === 'achv') setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn); else if (overlayKind === 'help') setOverlay(helpReturn); else closeWarp(); }
+        if (cur) cur.click(); else { ensureAudio(); if (overlayKind === 'settings' || overlayKind === 'achv') setOverlay(overlayKind === 'settings' ? settingsReturn : achvReturn); else if (overlayKind === 'help') setOverlay(helpReturn); else if (overlayKind === 'leaderboard') setOverlay(leaderboardReturn || 'title'); else closeWarp(); }
       } else confirmOverlay();
       return;
     }
@@ -6932,10 +7404,11 @@ window.__MARIO__ = {
         items: items.filter((i) => !i.dead).length, fireballs: fireballs.filter((f) => !f.dead).length,
         vine: !!vine, rtaMs: Math.round(rtaFrames * 1000 / 60), bossRushMs: Math.round(bossRushFrames * 1000 / 60), rtaFrames, bossRushFrames, runDifficulty, runLocked, inBonusRoom, ducking: !!player.ducking, down: !!(input.down || gp.down), pipeHold: player.pipeHold || 0, hasSavedRun: !!savedRun,
         combo, pendingFireworks, fireworksLeft, levelCount: LEVEL_LIST.length,
+        runStats: { damaged: !!runStats.damaged, coinsTotal: runStats.coinsTotal | 0 }, speedrunValid: !!speedrunValid,
       };
     },
     tile(tx, ty) { return (ty >= 0 && ty < LEVEL_H && tx >= 0 && tx < LEVEL_W) ? grid[ty][tx] : ''; },
-    enemies() { return enemies.filter((e) => !e.dead).map((e) => ({ t: e.type, x: +e.x.toFixed(1), y: +e.y.toFixed(1), vx: +e.vx.toFixed(2), state: e.state, active: e.active, hp: e.hp, maxHp: e.maxHp, giant: !!e.giant, variant: e.variant })); },
+    enemies() { return enemies.filter((e) => !e.dead).map((e) => ({ t: e.type, x: +e.x.toFixed(1), y: +e.y.toFixed(1), vx: +e.vx.toFixed(2), state: e.state, active: e.active, hp: e.hp, maxHp: e.maxHp, giant: !!e.giant, variant: e.variant, trial: !!e.trial, elite: !!e.elite })); },
     items() { return items.filter((i) => !i.dead).map((i) => ({ t: i.type, x: +i.x.toFixed(1), y: +i.y.toFixed(1), vx: +i.vx.toFixed(2), vy: +i.vy.toFixed(2), emerge: i.emerge })); },
     platforms() { return platforms.map((p) => ({ x: +p.x.toFixed(1), y: +p.y.toFixed(1), w: p.w, dx: +p.dx.toFixed(2), dy: +p.dy.toFixed(2) })); },
     leaderboard() { return leaderboard.map((r) => ({ ...r })); },
@@ -6977,7 +7450,7 @@ window.__MARIO__ = {
     god(v = true) { godMode = !!v; },
     clearEnemies() { enemies.forEach((e) => { e.dead = true; }); },
     clearWalkers() { enemies.forEach((e) => { if (e.type !== 'piranha') e.dead = true; }); },
-    teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, MAX_CAM_X); },
+    teleport(px, py, vx, vy) { player.x = px; player.y = py; player.vx = vx || 0; player.vy = vy || 0; player.onGround = false; player.ride = null; camera.x = clamp(px - 96, 0, camLimit()); },
     power(p) { const feet = player.y + player.h; player.power = p; player.h = p === 'small' ? 16 : 28; player.y = feet - player.h; player.shootCd = 0; },
     fireLv(n) { player.atkLv = clamp(n | 0 || 1, 1, 9); player.atkCharge = 0; saveFormProgress(player); },
     atkLv(kind, n) { const lv = clamp((n === undefined ? kind : n) | 0 || 1, 1, 9); if (kind && ATK_DEFS[kind]) { const feet = player.y + player.h; player.power = kind; if (kind !== 'small') { player.h = 28; player.y = feet - 28; } } player.atkLv = lv; player.atkCharge = 0; player.shootCd = 0; saveFormProgress(player); },
@@ -7022,6 +7495,23 @@ window.__MARIO__ = {
     },
     enterPipeAt(tx, ty) { tryEnterPipe(tx === undefined ? 34 : tx, ty === undefined ? 10 : ty); },
     exitBonus() { exitBonusRoom(true); },
+    bonusInfo() {
+      const info = { inRoom: inBonusRoom, bonusVisits, max: PIPE_ROOM_MAX, used: usedPipes.size, roomW: (levelMeta && levelMeta.roomW) || 0, layout: (levelMeta && levelMeta.layoutHash) || '' };
+      if (inBonusRoom && grid) {
+        let coins = 0, q = 0, m = 0, bricks = 0;
+        for (let y = 0; y < LEVEL_H; y++) for (let x = 0; x < 40; x++) {
+          const ch = grid[y] && grid[y][x];
+          if (ch === 'c') coins++; else if (ch === '?') q++; else if (ch === 'M') m++; else if (ch === 'B') bricks++;
+        }
+        info.c = coins; info.q = q; info.m = m; info.bricks = bricks; info.rewardCoins = coins + q;
+        info.timeLeft = +timeLeft.toFixed(2); info.rtaFrames = rtaFrames; info.rtaMs = Math.round(rtaFrames * 1000 / 60);
+      }
+      return info;
+    },
+    bgmState() { return { on: !!bgmOn, step: bgmStep | 0, next: +(bgmNextTime || 0).toFixed(3) }; },
+    setBgmStep(n) { bgmStep = Math.max(0, n | 0); bgmNextTime = 0; },
+    practiceState() { return { active: !!bossPractice, world: bossPracticeWorld, lives, level: levelIndex }; },
+    startBossPractice(w) { startBossPractice(w); },
     saveRun() { saveRun(); }, restoreSavedRun() { restoreSavedRun(); }, returnToTitle() { returnToTitle(); },
     savedRun() { return savedRun ? JSON.parse(JSON.stringify(savedRun)) : null; },
     setSavedRun(r) { savedRun = r ? JSON.parse(JSON.stringify(r)) : null; },
@@ -7043,7 +7533,7 @@ window.__MARIO__ = {
     saveChecksum, sanitizeSaveEntry,
     fxInfo() { return { n: fxList.length, keys: fxList.map((f) => f.key), loaded: Object.keys(FXI).filter((k) => FXI[k].ok || (FXI[k].img && FXI[k].img.complete && FXI[k].img.naturalWidth > 0)).length, total: Object.keys(FXI).length, shakeT, flashT }; },
     renderScene(camX, pxX, feetY, power, t) {
-      camera.x = clamp(camX, 0, MAX_CAM_X);
+      camera.x = clamp(camX, 0, camLimit());
       if (pxX !== undefined && pxX !== null) {
         const h = power === 'small' ? 16 : 28;
         player.x = pxX; player.power = power || 'small'; player.h = h;
@@ -7057,7 +7547,6 @@ window.__MARIO__ = {
 
 /* ---------- 初始化 ---------- */
 (function init() {
-  try { if ((window.matchMedia && matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0) document.body.classList.add('touch-ui'); } catch (err) {}
   const lv = buildLevel(0);
   grid = lv.grid; enemies = lv.enemies; platforms = lv.platforms; currentTheme = lv.theme;
   player = makePlayer(2 * TILE);

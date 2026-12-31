@@ -362,6 +362,45 @@ function pageSuite() {
     data.gamepad = { focus: f1 ? f1.textContent.trim().slice(0, 24) : null, started: started.mode };
   } else data.gamepad = { skipped: true };
 
+  // 13) 第五轮复审修复抽查
+  if (padOk) {
+    try { localStorage.removeItem('super-mario-classic-run'); } catch (e) {}
+    d.setSettings({ difficulty: 'normal', touchUi: 'auto', colorblind: false, bgm: true, keys: null, gpSwap: false });
+    d.showTitle(); d.start(); d.setLevel(0);
+    const p0 = d.pipes()[0];
+    d.teleport(p0.x + 10, p0.top - d.state().h); d.tick(3, false);
+    d.input({ down: true }); d.tick(30, false); d.input({ down: false });
+    const bi = d.bonusInfo(), bin = d.state().inBonusRoom;
+    ok(bin && bi.c === 5 && bi.m === 0, '水管密室受控奖励（5 金币 / 无 M）');
+    d.exitBonus();
+    const tr = d.enemies().filter((e) => e.trial);
+    ok(tr.length === 1, '非城堡关技能试炼目标存在');
+    d.applyPower('fireflower'); d.setForm('fire', 8, 1); d.applyPower('iceflower');
+    ok(d.state().formCharge.ice === 1 && d.state().formLv.ice === 1, '跨形态追赶只补 1 格充能');
+    d.showTitle(); d.start(); d.setLevel(0); d.tick(3, false);
+    d.setBgmStep(42);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true }));
+    const bg = d.bgmState();
+    ok(!d.state().paused && bg.on && bg.step === 42, '暂停恢复后 BGM 续播当前步');
+    d.showTitle();
+    const pracBtn = click('#overlay [data-action="open-practice"]');
+    const pBtns = document.querySelectorAll('#overlay [data-action="practice-boss"]').length;
+    const w1 = document.querySelector('#overlay [data-action="practice-boss"][data-world="1"]'); if (w1) w1.click();
+    const pr = d.practiceState();
+    ok(pracBtn && pBtns === 8 && pr.active && pr.world === 1, 'Boss 单练入口与 8 世界直选');
+    d.returnToTitle();
+    d.setSettings({ touchUi: 'on' }); const touchOn = document.body.classList.contains('touch-ui');
+    d.setSettings({ touchUi: 'off' }); const touchOff = document.body.classList.contains('touch-ui');
+    d.setSettings({ touchUi: 'auto' });
+    ok(touchOn && !touchOff, '触屏按键显示开关生效');
+    const spKeys = JSON.parse(d.sanitize('super-mario-classic-settings', JSON.stringify({ difficulty: '__proto__', keys: { jump: ['KeyA', 'KeyA', 'Escape', 'NumpadEnter', 'KeyB'], left: ['KeyA'] } })) || 'null');
+    ok(spKeys && !Object.prototype.hasOwnProperty.call(spKeys, 'difficulty') && spKeys.keys.left.join(',') === 'KeyA' && spKeys.keys.jump.join(',') === 'KeyB', '键位净化：固定键 / 重复键 / 跨动作冲突剔除 / 非法难度丢弃');
+    d.showTitle();
+    const lbCount = click('#overlay [data-action="open-leaderboard"]') ? document.querySelectorAll('#overlay .lb-title').length : 0;
+    ok(lbCount === 4, '完整排行榜四榜同屏');
+    data.v5 = { trial: tr.length, touchOn, touchOff, lbCount, practice: pr.world };
+  }
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
 }
@@ -405,7 +444,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 12 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 13 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));
