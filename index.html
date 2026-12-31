@@ -6778,6 +6778,7 @@ function ngLeaderboardHtml(limit = 3) {
 }
 
 function setOverlay(kind, data = {}) {
+  const prevKind = overlayKind;
   overlayKind = kind || null;
   overlayData = data || {};
   document.body.classList.toggle('ui-modal', !!kind);
@@ -7111,6 +7112,8 @@ function setOverlay(kind, data = {}) {
   }
   overlayEl.innerHTML = html;
   overlayEl.classList.add('show');
+  /* 切换到不同弹窗时回到顶部；同一弹窗内重新渲染（如切换设置项）保留当前滚动位置 */
+  if (kind !== prevKind) { try { overlayEl.scrollTop = 0; } catch (err) {} }
   /* 重新渲染后重置手柄焦点，避免焦点停留在已销毁的按钮上 */
   const oldFocus = overlayEl.querySelector('.focus');
   if (oldFocus) oldFocus.classList.remove('focus');
