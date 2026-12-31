@@ -597,6 +597,132 @@ function pageSuite() {
   } catch (e) { ok(false, '第九轮抽查异常：' + (e && e.message ? e.message : String(e))); }
   data.v9 = v9;
 
+  // 17) 第十轮 8 项修复抽查
+  const v10 = {};
+  try {
+    const txt10 = () => ((document.getElementById('overlay') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+    const tick10 = (cond, max, n) => { for (let k = 0; k < max && !cond(); k++) d.tick(n || 1, false); };
+    const fresh10 = (diff) => { d.god(false); d.setSettings({ difficulty: diff || 'normal', bgm: false, sfx: false, colorblind: false, keys: null, gpSwap: false }); d.showTitle(); d.resetAchv(); d.resetProfile(); d.resetTrials(); };
+    const clearFirst = () => { d.clearEnemies(); d.teleport(195 * 16, 190); d.input({ right: true, run: true }); tick10(() => d.state().overlay === 'clear', 120, 5); d.input({ right: false, run: false }); };
+    const oldConfirm10 = window.confirm;
+
+    // 17.1 NG+ 不写主线最高分
+    fresh10('normal'); try { d.resetBest(); localStorage.removeItem('super-mario-classic-best'); } catch (e) {}
+    d.start(); d.god(true); d.setLevel(31); d.setTime(1); d.clearEnemies(); d.teleport(205 * 16, 200);
+    tick10(() => d.state().overlay === 'clear', 60, 10);
+    const normalBest = localStorage.getItem('super-mario-classic-best');
+    d.showTitle(); d.grantAchv('all_clear'); d.startNgPlus(); d.god(true); d.setLevel(31); d.setTime(400); d.clearEnemies(); d.teleport(205 * 16, 200);
+    tick10(() => d.state().overlay === 'clear', 60, 10);
+    ok(!!normalBest && Number(normalBest) < 15000 && localStorage.getItem('super-mario-classic-best') === normalBest, `NG+ 过关不写主线最高分（普通 ${normalBest} / NG+ 后 ${localStorage.getItem('super-mario-classic-best')}）`);
+    d.showTitle(); d.startNgPlus(); d.god(false);
+    for (let k = 0; k < 6 && d.state().overlay !== 'gameover'; k++) { d.setTime(0.01); d.tick(160, false); }
+    ok(d.state().overlay === 'gameover' && localStorage.getItem('super-mario-classic-best') === normalBest, 'NG+ 阵亡 / 结束不写主线最高分');
+    v10.ngBest = { normalBest, after: localStorage.getItem('super-mario-classic-best') };
+
+    // 17.2 速通 / 无伤资格：仅普通主线且未用开发者
+    fresh10('normal'); d.resetSpeedrun(); d.start(); d.god(true); clearFirst();
+    const spN = d.speedrun()['1-1'];
+    ok(!!spN && spN.diff === 'normal' && d.achvList().includes('speedrun') && d.achvList().includes('no_damage'), '普通主线有效通关写 1-1 速通并授予无伤');
+    fresh10('easy'); d.resetSpeedrun(); d.setSpeedrun('1-1', 5000); d.start(); d.god(true); clearFirst();
+    const txtEasy = txt10();
+    ok(d.speedrun()['1-1'] && d.speedrun()['1-1'].ms === 5000 && !d.achvList().includes('speedrun') && !txtEasy.includes('最佳用时'), '简单难度不写速通 / 不显示最佳用时行');
+    fresh10('hard'); d.resetSpeedrun(); d.start(); d.god(true); clearFirst();
+    ok(!d.speedrun()['1-1'], '困难难度不写单关速通');
+    fresh10('normal'); d.resetSpeedrun(); d.resetAchv(); d.start(); d.god(true); d.setLevel(0);
+    d.devToggle('infTime'); d.setDev(false); d.god(true); clearFirst();
+    const devS = d.state(); const devA = d.achvList();
+    ok(devS.devUsed === true && devS.speedrunValid === false && !d.speedrun()['1-1'] && !devA.includes('speedrun') && !devA.includes('no_damage'), '开发者作弊后本局速通 / 无伤资格作废');
+    const oldSp = d.sanitize('super-mario-classic-speedrun', JSON.stringify({ '1-1': { ms: 1234, date: 'old' } }));
+    ok(oldSp === '{}' || Object.keys(JSON.parse(oldSp || '{}')).length === 0, '旧版无难度标记速通记录作废');
+    fresh10('normal'); d.start(); d.tick(2, false); d.devToggle('infFire'); d.setDev(false); d.god(true); d.saveRun();
+    const srDev = d.savedRun();
+    d.showTitle(); d.restoreSavedRun();
+    ok(srDev && srDev.devUsed === true && d.state().devUsed === true && d.state().speedrunValid === false, 'devUsed 随当前局存档保存 / 恢复');
+    d.god(false);
+    v10.speed = { spN: spN && spN.diff, devUsed: devS.devUsed };
+
+    // 17.3 进入水管密室前先写入口快照；返回标题可从入口恢复
+    fresh10('normal'); d.start(); d.tick(1, false);
+    const p0 = d.pipes()[0];
+    d.teleport(p0.x + 10, p0.top - d.state().h); d.tick(4, false);
+    const preP = d.state();
+    d.input({ down: true }); d.tick(30, false); d.input({ down: false });
+    const inP = d.state();
+    const srP = JSON.parse(localStorage.getItem('super-mario-classic-run') || 'null');
+    const soP = srP && srP.snap ? JSON.parse(srP.snap) : null;
+    ok(inP.inBonusRoom && !!srP && !!soP && Math.abs(srP.timeLeft - inP.time) <= 1.1 && srP.rtaFrames === inP.rtaFrames && srP.rtaFrames >= preP.rtaFrames + 300 && soP.bonusVisits === 1 && soP.usedPipes.length === 1, '水管密室入口自动存档（扣 5 秒 / +300 帧 / 已用与次数）');
+    d.showTitle();
+    const rbtn = document.querySelector('#overlay [data-action="resume-run"]');
+    if (rbtn) rbtn.click();
+    const afterR = d.state(); const biR = d.bonusInfo();
+    ok(!!rbtn && /恢复上局 · 1-1 · 普通/.test(rbtn.textContent || '') && afterR.mode === 'play' && afterR.inBonusRoom === false && Math.abs(afterR.time - srP.timeLeft) <= 1.1 && afterR.rtaFrames === srP.rtaFrames && biR.used === 1 && biR.bonusVisits === 1, '密室内返回标题后恢复到入口快照而非更早检查点');
+    v10.pipe = { saveTime: srP && srP.timeLeft, saveRta: srP && srP.rtaFrames, visits: soP && soP.bonusVisits };
+
+    // 17.4 NG+ 结算隐藏主线最佳用时；17.5 BOSS RUSH 仅终章显示最佳行
+    fresh10('normal'); d.grantAchv('all_clear'); d.setSpeedrun('1-1', 5000); d.startNgPlus(); d.god(true); clearFirst();
+    let tx10 = txt10();
+    ok(d.state().overlay === 'clear' && !tx10.includes('最佳用时') && !tx10.includes('00:05.00') && tx10.includes('通关用时'), 'NG+ 过关隐藏主线最佳用时行');
+    fresh10('normal'); d.grantAchv('w1'); d.startBossRush(); d.god(true); d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 200);
+    tick10(() => d.state().overlay === 'clear', 50, 10);
+    const midTx = txt10();
+    ok(d.state().overlay === 'clear' && midTx.includes('中场补给') && !midTx.includes('连战最佳全程'), 'BOSS RUSH 中场结算不显示空最佳行');
+    for (let r = 1; r < 8; r++) { d.nextLevel(); d.tick(1, false); d.god(true); d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 200); tick10(() => d.state().overlay === 'clear', 50, 10); }
+    const finTx = txt10();
+    ok(d.state().overlay === 'clear' && finTx.includes('连战最佳全程') && finTx.includes('BOSS RUSH 完成'), 'BOSS RUSH 终章显示连战最佳全程');
+    v10.clearRows = { ngNoBest: !tx10.includes('最佳用时'), rushMid: midTx.slice(0, 80) };
+
+    // 17.6 结算 Enter / 手柄 A 跟随高亮主按钮
+    fresh10('normal'); d.startBossPractice(1); d.tick(1, false); d.god(true); d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 200);
+    tick10(() => d.state().overlay === 'clear', 50, 10);
+    const primP = document.querySelector('#overlay .panel .btn-row .btn.primary');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true, cancelable: true })); d.tick(1, false);
+    let st10 = d.state();
+    ok(primP && primP.dataset.action === 'practice-again' && st10.mode === 'play' && st10.overlay === null && d.practiceState().active === true, '单练结算 Enter 执行高亮主按钮「再练一次」');
+    fresh10('normal'); d.start(); d.god(true); d.setLevel(31); d.clearEnemies(); d.teleport(205 * 16, 200);
+    tick10(() => d.state().overlay === 'clear', 60, 10);
+    const primF = document.querySelector('#overlay .panel .btn-row .btn.primary');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true, cancelable: true })); d.tick(1, false);
+    st10 = d.state();
+    ok(primF && primF.dataset.action === 'replay' && /从 1-1 再战/.test(primF.textContent || '') && st10.mode === 'play' && st10.overlay === null && st10.level === 0 && st10.score === 0, '终章结算 Enter 执行高亮主按钮「从 1-1 再战」');
+    d.god(false);
+    v10.enter = { practice: primP && primP.dataset.action, final: primF && primF.dataset.action };
+
+    // 17.7 排行榜 / 帮助 / 清空确认口径统一
+    fresh10('normal'); d.showTitle(); d.overlay('leaderboard');
+    const lb10 = txt10();
+    ok(lb10.includes('共 6 榜') && !lb10.includes('NG+ 单独 TOP 8') && lb10.includes('仅记录普通难度、不死亡且未用开发者'), '完整排行榜底部为 6 榜 + 普通难度速通口径');
+    let cmsg10 = ''; window.confirm = (m) => { cmsg10 = String(m); return false; };
+    const cb10 = document.querySelector('#overlay [data-action="clear-boards"]'); if (cb10) cb10.click();
+    window.confirm = oldConfirm10;
+    ok(cmsg10.includes('共 6 榜'), '清空排行榜确认提示 6 榜全部清除');
+    d.showTitle(); d.overlay('help');
+    const hp10 = txt10();
+    ok(hp10.includes('主线最高分只由普通主线写入') && hp10.includes('进入水管密室前自动写入入口快照') && hp10.includes('共 6 榜') && hp10.includes('旧版无难度标记记录自动作废'), '玩法说明同步第十轮口径');
+    v10.text = { confirm: cmsg10 };
+
+    // 17.8 标题恢复标签与锁定按钮不进入焦点
+    fresh10('normal'); d.grantAchv('all_clear'); d.startNgPlus(); d.tick(2, false); d.saveRun(); d.showTitle();
+    let rb10 = document.querySelector('#overlay [data-action="resume-run"]');
+    ok(!!rb10 && /· NG\+/.test(rb10.textContent || ''), '标题恢复标签追加 · NG+');
+    d.startBossRush(); d.tick(2, false); d.saveRun(); d.showTitle();
+    rb10 = document.querySelector('#overlay [data-action="resume-run"]');
+    ok(!!rb10 && /· BOSS RUSH/.test(rb10.textContent || ''), '标题恢复标签追加 · BOSS RUSH');
+    fresh10('normal'); d.showTitle();
+    const lockB10 = document.querySelector('#overlay [data-action="boss-rush"]');
+    ok(!!lockB10 && lockB10.getAttribute('aria-disabled') === 'true' && lockB10.tabIndex === -1, '未解锁 BOSS RUSH 按钮 aria-disabled + tabindex=-1');
+    let gp10Ok = false;
+    try {
+      const pad10 = { connected: true, id: 'mock-pad-10', buttons: Array.from({ length: 17 }, () => ({ pressed: false })), axes: [0, 0] };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad10], configurable: true }); gp10Ok = true;
+      const seen10 = [];
+      for (let k = 0; k < 16; k++) { pad10.buttons[13].pressed = true; d.pollPad(); pad10.buttons[13].pressed = false; d.pollPad(); const f = document.querySelector('#overlay .focus'); if (f) seen10.push(f.dataset.action || '?'); }
+      ok(!seen10.includes('boss-rush'), '手柄 / 方向键导航跳过未解锁 BOSS RUSH 按钮');
+    } catch (e) { ok(false, '锁定按钮焦点抽查异常：' + (e && e.message ? e.message : String(e))); }
+    v10.title = { lockTabIndex: lockB10 && lockB10.tabIndex };
+    d.showTitle();
+  } catch (e) { ok(false, '第十轮抽查异常：' + (e && e.message ? e.message : String(e))); }
+  data.v10 = v10;
+
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
 }
@@ -640,7 +766,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 16 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 17 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));
