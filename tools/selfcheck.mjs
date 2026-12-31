@@ -71,6 +71,7 @@ const markers = [
   ['第七轮：设置难度同步/完整通关口径/Rush 不刷剧情', ['if (!runLocked) runDifficulty = settings.difficulty', 'if (bossRush) return;', "if (!bossPractice && w === '8-4')"]],
   ['第七轮：试炼目标重生与 HUD', ['let trialRespawns = []', 'function updateTrialRespawns', 'TRIAL RETRY', 'function trialOriginOf', '试炼目标重生', 'inBonusRoom || !trialRespawns.length']],
   ['第七轮：长弹窗悬浮返回/色弱分层/城堡无试炼/记录分难度', ['PANEL_BACK_MAP', '.panel-back', 'let stackBottom', '城堡关无技能试炼', 'function practiceKey', 'function savePracticeBest(world, ms, diff)', '—无试炼']],
+  ['第八轮：Boss Rush/单练模式隔离、竞技场封口与血条/试炼加固', ['if (bossPractice) return;', "if (bossRush && id !== 'bossrush') return;", 'if (bossPractice || bossRush) return;', 'if (!bossPractice && !bossRush)', 'timeBonus = (bossPractice || bossRush) ? 0 :', 'p.x < 186 * TILE', 'platforms = lv.platforms;', 'e.y > VIEW_H + 40 || (!e.trial && e.x + e.w < camera.x - 64)', "const hasHpBar = visible && e.type !== 'bowser'", '完整通关（8-4） / 累计阵亡', 'setEnemy(i, patch)']],
   ['第六轮：8 个 Boss 二阶段新招', ['BOSS_P2_TAGS', 'BOSS_MOVES', "kind === 'fan3'", "kind === 'tide'", "kind === 'frostRing'", '三向火预警', '潮涌预警', '冰环预警', '终章狂暴']],
   ['第六轮：冒险档案/长期统计/制作名单/标题 meta', ['profile = { deaths', 'function saveProfile', 'profile.deaths', 'profile.clears', 'overlayKind === \'archive\'', 'archive-grid', 'credits-panel', 'open-archive', 'lv-meta']],
   ['第六轮：Boss 血量随难度变化', ["const bmul = runDifficulty === 'easy' ? 0.8", 'Math.round((w === 8 ? 16 : 4 + w) * bmul)']],

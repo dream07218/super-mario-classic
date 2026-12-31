@@ -2762,6 +2762,8 @@ try {
 function saveAchv() { try { localStorage.setItem('super-mario-classic-achv', JSON.stringify(achv)); } catch (err) {} }
 const hasAchv = (id) => achv.unlocked.includes(id);
 function unlockAchv(id) {
+  if (bossPractice) return;                      /* 单练不计任何成就 */
+  if (bossRush && id !== 'bossrush') return;     /* Boss Rush 只记录连战之王 */
   if (hasAchv(id)) return;
   const def = ACHV_DEFS.find((a) => a.id === id);
   if (!def) return;
@@ -2928,6 +2930,7 @@ function loadFormProgress(p, form) {
 function getFormLv(p, form) { return p && p.formLv ? clamp(p.formLv[form] || 1, 1, 9) : 1; }
 
 function saveBest() {
+  if (bossPractice || bossRush) return;         /* 单练 / Boss Rush 不写主线最高分 */
   if (score > bestScore) {
     bestScore = score;
     try { localStorage.setItem('super-mario-classic-best', String(bestScore)); } catch (err) {}
@@ -2958,6 +2961,7 @@ function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
     lv.firebars = (lv.firebars || []).filter((f) => (f.cx || 0) >= 185 && (f.cx || 0) <= 201);
     lv.springs = (lv.springs || []).filter((s) => s.x >= 185 && s.x <= 201);
     lv.platforms = (lv.platforms || []).filter((pl) => { const px = pl.x0 !== undefined ? pl.x0 : pl.x; return px >= 180 * TILE; });
+    platforms = lv.platforms;                    /* 同步全局引用，避免残留被过滤的平台碰撞体 */
   }
   enemies.forEach((e) => { if (e.trial && !e.trialOrigin) e.trialOrigin = trialOriginOf(e); });
   firebars = (lv.firebars || []).map((f) => ({
@@ -4500,6 +4504,10 @@ function stepPlayer() {
   /* 库巴城堡终点：击败库巴前不能越过 198 号砖位，击败后走进城堡大门通关 */
   if (!inBonusRoom && currentTheme === 'castle') {
     const bossAlive = enemies.some((e) => e.type === 'bowser' && !e.dead && e.state !== 'fall' && e.state !== 'flip');
+    if (bossPractice || bossRush) {
+      /* 单练 / BOSS RUSH 竞技场左侧封口：不允许退回空的城堡走廊导致 Boss 脱战 */
+      if (p.x < 186 * TILE) { p.x = 186 * TILE; if (p.vx < 0) p.vx = 0; }
+    }
     if (bossAlive) {
       if (p.x + p.w > 186 * TILE) camera.x = 186 * TILE - 12;   /* 竞技场锁定镜头（视野 185~201） */
       if (p.x + p.w > 198 * TILE) {
@@ -4510,7 +4518,7 @@ function stepPlayer() {
     }
     if (!bossAlive && p.x + p.w >= DOOR_X) {
       p.hidden = true; mode = 'clear'; clearTimer = 0;
-      timeBonus = Math.ceil(timeLeft) * 50;
+      timeBonus = (bossPractice || bossRush) ? 0 : Math.ceil(timeLeft) * 50;
       score += timeBonus;
       stopBgm();
       sfx.clear();
@@ -5157,7 +5165,7 @@ function updateEnemies() {
       e.hopT = (e.hopT || 0) + 1;
       if (grounded2 && e.hopT >= 64) { e.vy = -5.4; e.hopT = 0; }
     }
-    if (!e.trial && (e.y > VIEW_H + 40 || e.x + e.w < camera.x - 64)) e.dead = true;
+    if (e.y > VIEW_H + 40 || (!e.trial && e.x + e.w < camera.x - 64)) e.dead = true;
   }
   /* 滑行的龟壳撞飞其他敌人 */
   for (const a of enemies) {
@@ -5364,7 +5372,7 @@ function stepAfterFlag() {
     if (p.x + p.w >= DOOR_X) {
       p.hidden = true;
       mode = 'clear'; clearTimer = 0;
-      timeBonus = Math.ceil(timeLeft) * 50;
+      timeBonus = (bossPractice || bossRush) ? 0 : Math.ceil(timeLeft) * 50;
       score += timeBonus;
       stopBgm();
       sfx.clear();
@@ -5493,7 +5501,7 @@ function step() {
     if (deathTimer > 14) { player.vy += 0.5; player.y += player.vy; }
     if (deathTimer > 110 || player.y > VIEW_H + 90) {
       lives -= 1;
-      if (!bossPractice) {
+      if (!bossPractice && !bossRush) {
         profile.deaths = Math.min(999999, (profile.deaths | 0) + 1);
         saveProfile();
       }
@@ -6136,7 +6144,7 @@ function drawEnemy(g, e, camX) {
   }
   /* 试炼/精英标记、色弱字母徽标与血条自下而上分层排布，互不遮挡 */
   const visible = e.active && !e.dead && e.state !== 'flip' && e.state !== 'squish' && !(e.type === 'piranha' && !piranhaExposed(e));
-  const hasHpBar = e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp && e.state !== 'flip' && e.state !== 'squish' && !e.dead;
+  const hasHpBar = visible && e.type !== 'bowser' && e.maxHp > 1 && e.hp > 0 && e.hp < e.maxHp;
   const mx = Math.round(e.x + e.w / 2 - camX);
   let stackBottom = Math.round(e.y) - (hasHpBar ? 10 : 1);
   let tagPos = null, trialPos = null, elitePos = null;
@@ -7177,7 +7185,7 @@ function setOverlay(kind, data = {}) {
       '<div><span>' + (bossRush ? '连战全程用时' : '通关用时') + '</span><b>' + fmtRta(data.rtaMs) + '</b></div>' +
       '<div><span>' + (bossRush ? '连战最佳全程' : '最佳用时') + '</span><b class="rta-best">' + fmtRta(data.rtaBest) + (data.rtaNew ? '  新纪录' : '') + '</b></div>' +
       (finalLevel && !bossRush ? '<div><span>冒险档案</span><b>' + progress.cleared.length + '/32 关 · 成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + ' · 试炼 ' + trials.length + '/' + TRIAL_WORLDS.length + '</b></div>' : '') +
-      (finalLevel && !bossRush ? '<div><span>累计通关 / 阵亡</span><b>' + profile.clears + ' / ' + profile.deaths + '</b></div>' : '') +
+      (finalLevel && !bossRush ? '<div><span>完整通关（8-4） / 累计阵亡</span><b>' + profile.clears + ' / ' + profile.deaths + '</b></div>' : '') +
       '<div class="total"><span>总分</span><b>' + pad(data.total, 6) + '</b></div>' +
       '</div>' +
       storyHtml +
@@ -8222,6 +8230,12 @@ window.__MARIO__ = {
       return damageEnemy(e, dmg || 1, 1, e.type === 'hammer' ? 1000 : 100, kind || 'fire', 'skill');
     },
     enemy(i) { const e = enemies[i]; return e ? { t: e.type, hp: e.hp, maxHp: e.maxHp, state: e.state, x: +e.x.toFixed(1), y: +e.y.toFixed(1) } : null; },
+    setEnemy(i, patch) {
+      const e = enemies[i];
+      if (!e || !patch || typeof patch !== 'object') return false;
+      for (const k of Object.keys(patch)) if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && (k in e)) e[k] = patch[k];
+      return true;
+    },
     startBossRush() { startBossRush(); },
     startNgPlus() { startNgPlus(); },
     showTitle() { returnToTitle(); },
@@ -8252,7 +8266,7 @@ window.__MARIO__ = {
     unlockAllLevels() { progress.unlocked = LEVEL_LIST.length - 1; saveProgress(); },
     achvList() { return achv.unlocked.slice(); },
     stomps() { return achv.stomps || 0; },
-    grantAchv(id) { unlockAchv(id); },
+    grantAchv(id) { if (!hasAchv(id) && ACHV_DEFS.some((a) => a.id === id)) { achv.unlocked.push(id); saveAchv(); } },
     resetAchv() { achv = { unlocked: [], stomps: 0 }; saveAchv(); },
     meta() {
       return {

@@ -463,6 +463,70 @@ function pageSuite() {
     } catch (e) { ok(false, '第六轮抽查异常：' + (e && e.message ? e.message : String(e))); }
     data.v6 = v6;
   }
+
+  // 15) 第八轮 8 项修复抽查：模式隔离 / 竞技场封口 / 试炼掉坑重生 / 结算文案
+  const v8 = {};
+  try {
+    const bestPre = localStorage.getItem('super-mario-classic-best');
+    d.setSettings({ difficulty: 'normal', bgm: false, sfx: false, colorblind: false, keys: null });
+    d.showTitle(); d.resetAchv(); d.resetProfile(); d.startBossPractice(1);
+    d.bossHp(1); const pKill = d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 180);
+    for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false);
+    const prClear = d.state();
+    ok(pKill && prClear.overlay === 'clear' && d.achvList().length === 0 && localStorage.getItem('super-mario-classic-best') === bestPre && d.profile().deaths === 0 && prClear.score === 10400, '单练击杀 Boss 不解锁成就 / 不写最高分 / 无跳关时间奖励');
+    v8.practice = { ach: d.achvList().length, score: prClear.score, best: localStorage.getItem('super-mario-classic-best') };
+
+    d.showTitle(); d.resetAchv(); d.grantAchv('w1'); d.resetProfile(); d.resetProgress();
+    d.startBossRush(); d.god(true);
+    let rush1 = null; let rush3 = null;
+    for (let r = 0; r < 3; r++) {
+      d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 180);
+      for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false);
+      if (r === 0) rush1 = { ach: d.achvList().slice(), best: localStorage.getItem('super-mario-classic-best'), score: d.state().score, overlay: d.state().overlay, bonus: /剩余时间奖励[^0-9]*0/.test((document.getElementById('overlay') || {}).textContent || '') };
+      if (r === 2) rush3 = { ach: d.achvList().slice(), lv: d.state().atkLv, best: localStorage.getItem('super-mario-classic-best') };
+      if (r < 2) d.nextLevel();
+    }
+    ok(rush1 && rush1.overlay === 'clear' && rush1.ach.join(',') === 'w1' && rush1.best === bestPre && rush1.score < 15000 && rush1.bonus, 'Boss Rush 单场不写最高分 / 无跳关时间奖励 / 不漏成就');
+    ok(rush3 && rush3.ach.join(',') === 'w1' && rush3.lv === 6 && rush3.best === bestPre, 'Boss Rush 三场升级仍只保留连战成就口径');
+    d.showTitle(); d.resetProfile(); d.startBossRush(); d.god(false);
+    let rg = 0; while (d.state().overlay !== 'gameover' && rg < 80) { d.hurt(); d.tick(140, false); rg++; }
+    ok(d.state().overlay === 'gameover' && d.profile().deaths === 0, 'Boss Rush 阵亡不计入主线累计阵亡');
+    d.god(false);
+    v8.rush = { first: rush1, third: rush3, deaths: d.profile().deaths };
+
+    d.showTitle(); d.grantAchv('w1'); d.startBossRush(); d.teleport(184 * 16, 180); d.tick(3, false);
+    const aR = d.state(); const aB = d.meta().boss[0];
+    d.showTitle(); d.startBossPractice(1); d.teleport(184 * 16, 180); d.tick(3, false);
+    const aP = d.state(); const aPB = d.meta().boss[0];
+    ok(aR.x === 186 * 16 && aR.cam === 186 * 16 - 12 && aB.active === true && aP.x === 186 * 16 && aP.cam === 186 * 16 - 12 && aPB.active === true, 'Boss Rush / 单练竞技场左边界封口（Boss 不脱战）');
+    v8.arena = { xR: aR.x, camR: aR.cam, xP: aP.x, camP: aP.cam };
+
+    d.showTitle(); d.resetTrials(); d.start(); d.god(true); d.setLevel(0); d.tick(2, false);
+    const tt0 = d.trialState(); const te = tt0.enemies.find((x) => x.type === 'flykoopa');
+    let dropOk = false; let dropInfo = null;
+    if (te) {
+      d.setEnemy(te.idx, { state: 'shell', y: 320, vy: 2, vx: 0, active: true, trial: true, dead: false });
+      d.tick(4, false);
+      const mid = d.trialState();
+      d.tick(100, false);
+      const end = d.trialState();
+      const re = end.enemies.find((x) => x.type === 'flykoopa' && !x.dead);
+      dropOk = mid.respawns.length === 1 && mid.enemies.length === 0 && !!re;
+      dropInfo = { midRespawns: mid.respawns.length, midEnemies: mid.enemies.length, respawn: !!re };
+    }
+    ok(dropOk, '试炼目标壳掉坑判死并 90 帧后重生');
+    v8.trialDrop = dropInfo;
+    d.god(false);
+
+    d.showTitle(); d.resetProfile(); d.start(); d.god(true); d.setLevel(31); d.clearEnemies(); d.teleport(205 * 16, 180);
+    for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false);
+    const finTxt = (document.getElementById('overlay') || {}).textContent || '';
+    ok(d.state().overlay === 'clear' && finTxt.includes('完整通关（8-4） / 累计阵亡') && !finTxt.includes('累计通关 / 阵亡'), '终章结算文案同步完整通关口径');
+    d.god(false);
+    v8.label = { clear: d.state().overlay };
+  } catch (e) { ok(false, '第八轮抽查异常：' + (e && e.message ? e.message : String(e))); }
+  data.v8 = v8;
+
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
 }
@@ -506,7 +570,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 14 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 15 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));

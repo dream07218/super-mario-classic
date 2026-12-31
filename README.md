@@ -139,11 +139,11 @@
 
 ## 重玩内容：BOSS RUSH 与二周目 NG+
 
-- **BOSS RUSH 连战**：标题页「BOSS RUSH 连战」按钮，连续挑战 8 场城堡 Boss（1-4 → 8-4，共 8 场），每场独立通关结算。**最佳用时按 8 场全程累计**（`bossRushFrames`，暂停时停表，阵亡重试继续累计；不再只记最后一场 8-4 的时间）；每击破 1 场（前 7 场）中场补给：有攻击形态时 **+1 命（上限 9）与当前形态 1 格充能**（可能直接触发升级）；**无形态时小马里奥直接获得蘑菇变大（+1 命），大马里奥 +1 命并 +1000 分**，不再出现「已满血」这种无收益文案；全部击破后记录最佳并解锁「连战之王」。开局直达 1-4 竞技场并固定使用**火焰 Lv.5**（不用先跑关卡）；连战不写主线进度 / 剧情成就 / 速通 / 完整通关次数，只结算 Boss Rush 最佳与对应成就。
+- **BOSS RUSH 连战**：标题页「BOSS RUSH 连战」按钮，连续挑战 8 场城堡 Boss（1-4 → 8-4，共 8 场），每场独立通关结算。**最佳用时按 8 场全程累计**（`bossRushFrames`，暂停时停表，阵亡重试继续累计；不再只记最后一场 8-4 的时间）；每击破 1 场（前 7 场）中场补给：有攻击形态时 **+1 命（上限 9）与当前形态 1 格充能**（可能直接触发升级）；**无形态时小马里奥直接获得蘑菇变大（+1 命），大马里奥 +1 命并 +1000 分**，不再出现「已满血」这种无收益文案；全部击破后记录最佳并解锁「连战之王」。开局直达 1-4 竞技场并固定使用**火焰 Lv.5**（不用先跑关卡）；连战不写主线进度 / 主线最高分 / 累计阵亡 / 剧情成就 / 速通 / 完整通关次数（其他成就也会被模式门禁拦截，只保留「连战之王」），结算不发整关剩余时间奖励，只按连战击破奖励计分并结算 Boss Rush 最佳与对应成就。
 - **失败不丢模式**：BOSS RUSH 或 NG+ 阵亡后结算面板标题显示「BOSS RUSH 失败 / NG+ 失败」，主按钮为「重新挑战 BOSS RUSH / 重新挑战 NG+」并保留对应模式，也可点「返回标题」；不会再静默退回普通模式。暂停面板同样提供「重新挑战 BOSS RUSH / NG+」。
 - **二周目 NG+**：通关全部 32 关后标题页出现「二周目 NG+」按钮；开启后从 1-1 重新出发，敌人血量 +1、速度 ×1.08、Boss 血量 +1 且弹幕每轮 +1 发；非城堡非水下关卡追加 **3 名精英敌人**（第 1 名 Buzzy（世界 6 起改刺甲龟）、第 2 名飞行龟（世界 4 起改锤子龟）、第 3 名飞行龟（世界 2 起刺甲龟 / 世界 5 起 Buzzy）——精英在 NG+ 通用 +1 血上再 +1 血（合计 +2）且移速 ×1.12，头顶紫金皇冠；技能击杀额外 +150 分与 1 格充能，累计击败 20 名解锁「精英猎手」）。每关还在安全的深坑上架设 **1 块双向摆动安全平台**（完整摆动范围避开实体地形 / 火棒 / 弹簧 / 炮台 / 已有平台，路径上方最多 3 枚金币），保证不会压住地形或机关。通关 8-4 解锁「二周目制霸」并写入独立「二周目 NG+ 排行榜」，最终结算提供「再战 NG+」与「制作名单」。
 - **完整排行榜**：普通 / 简单 / 困难各有自己的本地 TOP 8，NG+ 单独一榜 TOP 8；标题页「完整排行榜」同屏展示四榜 + BOSS RUSH 最佳用时 + **32 关单关速通网格**（`★` 标隐藏藤蔓关，最短 1ms / 最长 1 小时校验），并提供「清空排行榜 / 清空速通记录 / 清空最高分与最佳」按钮（均弹出二次确认）；Boss Rush 不写入普通排行榜 / 普通速通最佳，避免污染主线成绩。
-- **Boss 单练**：标题页「Boss 单练」可从 8 个世界任选一个 Boss 直接练习，开局直达所选 Boss 竞技场（只保留 Boss 本体，清理沿途敌人 / 火棒 / 弹簧 / 杂物）；面板可选**火焰 / 寒冰 / 雷电 / 回旋镖**四种单练形态（默认火焰 Lv.5，无形态时直接授予所选形态 Lv.5）；沿用当前难度并按其命数（简单 5 / 普通 3 / 困难 2），面板难度与命数随设置即时刷新；Boss 血量、弹速、冷却随难度变化；不写入主线进度 / 排行榜 / 成就 / 速通 / 完整通关次数，阵亡可「再练一次」；单练最佳用时按 **世界 × 难度** 分别记录、精度到 1ms（如 `00:00.01`），通关后显示在标题关按钮 / 试炼提示、结算与冒险档案中。
+- **Boss 单练**：标题页「Boss 单练」可从 8 个世界任选一个 Boss 直接练习，开局直达所选 Boss 竞技场（只保留 Boss 本体，清理沿途敌人 / 火棒 / 弹簧 / 杂物，并同步平台碰撞列表）；面板可选**火焰 / 寒冰 / 雷电 / 回旋镖**四种单练形态（默认火焰 Lv.5，无形态时直接授予所选形态 Lv.5）；沿用当前难度并按其命数（简单 5 / 普通 3 / 困难 2），面板难度与命数随设置即时刷新；Boss 血量、弹速、冷却随难度变化；不写入主线进度 / 主线最高分 / 累计阵亡 / 排行榜 / 成就 / 速通 / 完整通关次数，结算同样不发整关剩余时间奖励；阵亡可「再练一次」；单练最佳用时按 **世界 × 难度** 分别记录、精度到 1ms（如 `00:00.01`），通关后显示在标题关按钮 / 试炼提示、结算与冒险档案中。单练 / Boss Rush 竞技场左右封口（左侧 x=186 砖、右侧 x=198 砖），不会退回空走廊导致 Boss 脱战。
 - **冒险档案与制作名单**：标题页「冒险档案」展示通关进度、完整通关次数（仅统计通关 8-4）、累计阵亡、精英击杀、技能试炼 x/24、成就 x/30、单关速通记录 x/32 与合计、BOSS RUSH 最佳、8 世界 × 三难度单练最佳与 32 关明细；终章 8-4 结算、档案页均可打开「制作名单」。
 - 全部 **30 项成就**（含「连战之王」「二周目勇者」「试炼大师」「二周目制霸」「精英猎手」）；标题页可查看成就进度，设置面板可导出 / 导入存档。
 
@@ -161,7 +161,7 @@
 
 ## 存档、进度与校验
 
-- `localStorage` 键：`super-mario-classic-best`（最高分）、`super-mario-classic-top`（分难度 TOP 榜，每条带 `diff`）、`super-mario-classic-top-ng`（NG+ 榜）、`super-mario-classic-settings`、`super-mario-classic-progress`、`super-mario-classic-achv`、`super-mario-classic-speedrun`（每关最佳用时）、`super-mario-classic-bossrush`（Boss Rush 全程最佳用时）、`super-mario-classic-trials`（技能试炼完成列表）、`super-mario-classic-profile`（累计阵亡 / 通关 / 精英击杀）、`super-mario-classic-practice`（8 世界 Boss 单练最佳，按 `世界|难度` 保存并兼容迁移旧版 `世界` 键）、`super-mario-classic-run`（**当前局自动存档**）、`super-mario-classic-backup`（导入前自动备份，仅恢复用）。
+- `localStorage` 键：`super-mario-classic-best`（主线最高分，Boss Rush / 单练不写入）、`super-mario-classic-top`（分难度 TOP 榜，每条带 `diff`）、`super-mario-classic-top-ng`（NG+ 榜）、`super-mario-classic-settings`、`super-mario-classic-progress`、`super-mario-classic-achv`、`super-mario-classic-speedrun`（每关最佳用时）、`super-mario-classic-bossrush`（Boss Rush 全程最佳用时）、`super-mario-classic-trials`（技能试炼完成列表）、`super-mario-classic-profile`（累计阵亡 / 完整通关 / 精英击杀，Boss Rush / 单练不累计阵亡）、`super-mario-classic-practice`（8 世界 Boss 单练最佳，按 `世界|难度` 保存并兼容迁移旧版 `世界` 键）、`super-mario-classic-run`（**当前局自动存档**）、`super-mario-classic-backup`（导入前自动备份，仅恢复用）。
 - **当前局自动存档**：在过关重置、检查点、暂停 / 打开设置、进入 / 离开水管密室、切后台、关闭页面前自动写入 `super-mario-classic-run`（v2 校验和）；除关卡、难度、分数、金币、命数、检查点、剩余时间、当前形态 / 等级 / 充能、四形态槽位、Boss Rush 连战计时与模式标记外，还保存**完整场景快照**（`snap`：地图砖块、敌人、平台、火棒、炮台、弹簧、锤子、Boss 弹幕、道具、弹体、藤蔓、已用水管 / 密室次数、玩家位置与镜头等），刷新 / 重开后精确恢复剩余时间与速通计时，不能靠刷新重走同一布局刷分或清空速通计时；水管密室、Boss 单练、结算与死亡过程中不写入快照。旧版无快照存档仍可恢复数值，但标记 `speedrunValid=false`、`damaged=true` 不计速通无伤；阵亡重生保留 `damaged` 并取消本局速通资格；最终通关清除。标题页出现「恢复上局 · 关卡 · 难度」按钮，按 `Enter` 或手柄 A 优先恢复上局。网页与桌面版存档各自保存在本机用户目录，可用导出 / 导入 JSON 在两者间迁移。
 - 设置面板支持**导出 v2 JSON 存档**（含 `game / version / savedAt / checksum / data`）与**导入**：
   - 校验文件大小（≤ 400KB）、JSON 结构、`game` 标识、`version` 范围；**v2 必须带字符串 `checksum` 且 FNV-1a 校验和匹配，v1 若带 `checksum` 也必须匹配**（缺失或伪造直接拒绝，不再静默放行）；
@@ -179,9 +179,9 @@
 - **物理**：固定 60Hz 步长；重力、加速 / 摩擦（冰面低摩擦、下蹲减速）、走 / 跑两档速度上限、可变跳跃高度、水平 / 垂直分离瓦片碰撞；大马里奥下蹲 16px 碰撞箱与头顶净空检查；移动平台单向落脚 + 跟随位移；上升气流、弹簧板、熔岩判定；水下关卡浮力与加速下沉物理。
 - **关卡**：`LEVEL_BUILDERS` 8 个骨架 × `CLASSIC_LEVELS` 32 项世界元数据；`buildLevel(index)` 先按骨架生成 212×15 字符地图，再调用 `remixLevel()` 追加每关独立地形、砖块元素、金币图案、专属敌人与 V 砖，计算 `layoutHash`。
 - **音效**：Web Audio API 实时合成全部音效与 8 套 96 步循环 BGM，受设置面板音量 / 开关控制。
-- **调试接口**：控制台 `window.__MARIO__.debug`，包含 `start()` / `tick(n)` / `state()`（含 `runStats/speedrunValid`）/ `level()` / `setLevel(i)` / `spawnEnemy(type,tx,ty)` / `hitEnemy(i,dmg,kind)` / `enemy(i)` / `enemies()`（含 `trial/elite`）/ `platforms()`（含 `x0/range/axis`）/ `pipes()` / `bonusInfo()` / `power(kind)` / `atkLv(kind,lv)` / `setForm(kind,lv,charge)` / `shoot()` / `projs()` / `meta()`（Boss 含 `hp/maxHp/variant/tele/stage/dashT`）/ `startBossRush()` / `startNgPlus()` / `startBossPractice(w)` / `practiceState()`（含单练最佳）/ `trials()` / `profile()` / `practiceBest()` / `bossInfo()`（含二阶段新招表）/ `snapMake()` / `snapValidate(s, lvl)` / `overlay(kind)` / `modal()` / `saveRun()` / `restoreSavedRun()` / `savedRun()` / `bgmState()` / `setBgmStep(n)` / `showTitle()` / `returnToTitle()` / `saveChecksum` / `sanitizeSaveEntry` / `settings()` / `achvList()` 等。
-- **静态自检**：`node tools/selfcheck.mjs`（检查内联脚本语法、重复顶层函数声明、外链资源、30 项成就与各项机制标记，含第六轮 14 项与第七轮 11 项修复标记；CI 同时校验桌面版 `index.html` 与网页版字节一致）。
-- **运行时冒烟测试**：`node tools/smoke.mjs`（Node 22 内置 WebSocket 驱动无头 Chrome / Edge 的 CDP，实际加载页面并验证：0 页面异常、下蹲与水管密室往返、每世界机关与困难火棒、Boss Rush 全程计时 / 中场补给 / 失败保留模式、难度锁定、当前局存档恢复、排行榜分难度、存档净化、手柄菜单导航，以及第五轮抽查与第六轮抽查：Boss 血量随难度、24 关试炼与踩死不算、NG+ 3 名精英与安全平台、快照关卡绑定、单练困难 2 命、档案 / 制作名单 / 完整排行榜 / 色弱无滤镜 / 单层滚动 / 弹窗隐藏触控；另有专项探针验证 8 位 Boss 二阶段新招、单练最佳与污染隔离、阵亡档案累计、清榜二次确认与 360 / 320px 触控布局；第七轮专项探针覆盖 4-4 二阶段 720 帧无飞天、8 位 Boss 显式交替出招、8 世界单练 / Boss Rush 直达竞技场与四形态选择、设置难度同步、完整通关口径、试炼目标重生、Boss Rush 不刷剧情、长弹窗悬浮返回、色弱分层、城堡无试炼提示、单练记录分难度与 1ms 精度）。
+- **调试接口**：控制台 `window.__MARIO__.debug`，包含 `start()` / `tick(n)` / `state()`（含 `runStats/speedrunValid`）/ `level()` / `setLevel(i)` / `spawnEnemy(type,tx,ty)` / `hitEnemy(i,dmg,kind)` / `enemy(i)` / `setEnemy(i, patch)`（仅修改实体已有字段，便于调试 / 回归）/ `enemies()`（含 `trial/elite`）/ `platforms()`（含 `x0/range/axis`）/ `pipes()` / `bonusInfo()` / `power(kind)` / `atkLv(kind,lv)` / `setForm(kind,lv,charge)` / `shoot()` / `projs()` / `meta()`（Boss 含 `hp/maxHp/variant/tele/stage/dashT`）/ `startBossRush()` / `startNgPlus()` / `startBossPractice(w)` / `practiceState()`（含单练最佳）/ `trials()` / `profile()` / `practiceBest()` / `bossInfo()`（含二阶段新招表）/ `snapMake()` / `snapValidate(s, lvl)` / `overlay(kind)` / `modal()` / `saveRun()` / `restoreSavedRun()` / `savedRun()` / `bgmState()` / `setBgmStep(n)` / `showTitle()` / `returnToTitle()` / `grantAchv(id)`（直接种入，不受模式门禁限制）/ `saveChecksum` / `sanitizeSaveEntry` / `settings()` / `achvList()` 等。
+- **静态自检**：`node tools/selfcheck.mjs`（检查内联脚本语法、重复顶层函数声明、外链资源、30 项成就与各项机制标记，含第六轮 14 项、第七轮 11 项与第八轮 8 项修复标记；CI 同时校验桌面版 `index.html` 与网页版字节一致）。
+- **运行时冒烟测试**：`node tools/smoke.mjs`（Node 22 内置 WebSocket 驱动无头 Chrome / Edge 的 CDP，实际加载页面并验证：0 页面异常、下蹲与水管密室往返、每世界机关与困难火棒、Boss Rush 全程计时 / 中场补给 / 失败保留模式、难度锁定、当前局存档恢复、排行榜分难度、存档净化、手柄菜单导航，以及第五轮抽查与第六轮抽查：Boss 血量随难度、24 关试炼与踩死不算、NG+ 3 名精英与安全平台、快照关卡绑定、单练困难 2 命、档案 / 制作名单 / 完整排行榜 / 色弱无滤镜 / 单层滚动 / 弹窗隐藏触控；**15 组运行时检查**含第八轮抽查：单练 / Boss Rush 不写主线最高分与阵亡、模式成就门禁、竞技场左边界封口、试炼目标壳掉坑判死重生、终章结算「完整通关（8-4） / 累计阵亡」文案；另有专项探针验证 8 位 Boss 二阶段新招、单练最佳与污染隔离、阵亡档案累计、清榜二次确认与 360 / 320px 触控布局；第七轮专项探针覆盖 4-4 二阶段 720 帧无飞天、8 位 Boss 显式交替出招、8 世界单练 / Boss Rush 直达竞技场与四形态选择、设置难度同步、完整通关口径、试炼目标重生、Boss Rush 不刷剧情、长弹窗悬浮返回、色弱分层、城堡无试炼提示、单练记录分难度与 1ms 精度；第八轮专项探针覆盖 8 场连战全程与 8 项修复）。
 - **CI**：`.github/workflows/ci.yml` 在 push / PR 时使用 Node 22 运行静态自检 + 运行时冒烟测试 + 必需文件检查。
 
 ## 更新日志（节选）
@@ -250,7 +250,7 @@
   12. Boss 二阶段新招：8 位 Boss 各自不同（三向火 / 沙震 / 潮涌 / 震地 / 风刃 / 冰环 / 铁壁齐射 / 终章狂暴），均有前摇弹字预警
   13. 长期目标 / 终章：冒险档案（累计阵亡 / 通关 / 精英击杀 / 试炼 x/24 / 成就 x/30 / 速通 x/32 / 单练最佳 / 32 关明细）、制作名单（致敬声明 + pixelfx MIT + Electron）、标题关按钮显示 ★ / 试 / 单关速通、终章结算新增档案行与制作名单按钮
   14. 文档 / CSS 小问题：`safe center` 加普通 `center` 回退；帮助去除重复「元素克制」；README / 玩法说明同步；总成就 27 → 30，自检与冒烟扩展到 14 组
-- [x] **第七轮 11 项专家复审修复（本轮）**：
+- [x] **第七轮 11 项专家复审修复**：
   1. **P0 4-4 巨力库巴二阶段无限飞天**：`slam` 震地增加至少 46 帧冷却且 `updateBowser` 要求落地才会再次起跳，720 帧探针最高仅到 y=144，不再空中连震
   2. **P0 Boss 单练 / Boss Rush 直达竞技场**：开局直接置于 Boss 竞技场入口（x=186 砖），只保留 Boss 本体并清理沿途敌人 / 火棒 / 弹簧 / 平台；无形态时直接授予单练所选形态或 Boss Rush 固定火焰 Lv.5，单练面板新增四形态选择
   3. **P1 单练面板难度 / 命数滞后**：`applySettings` 未锁局时同步 `runDifficulty`，面板直接读取当前设置，切难度后面板即时显示「困难 · 2 命」并按新难度开局
@@ -262,6 +262,16 @@
   9. **P2 色弱 HP 条盖住徽标**：敌人头顶按「试炼菱形 → 精英皇冠 → 字母徽标 → 分段血条」自下而上分层，不再互相遮挡
   10. **P2 8 个城堡关永久显示试炼未完成**：城堡关提示改为「城堡关无技能试炼」，标题关按钮不显示「试」，档案显示 `—`，图例补充「—无试炼」
   11. **P2 Boss 单练记录口径与精度**：单练最佳改为 `世界|难度` 键（兼容旧键迁移），面板 / 档案按三难度分列，计时统一 `fmtRta`（1ms 精度，如 `00:00.01`），阵亡重试不重置计时，存档净化同步支持新键
+
+- [x] **第八轮 8 项专家复审修复**：
+  1. **P0 Boss Rush / 单练污染主线最高分**：`saveBest()` 增加 `bossPractice || bossRush` 模式守卫，连战与单练结算 / 阵亡都不再改写 `super-mario-classic-best`（并去掉一处冗余调用），主线最高分只由普通 / NG+ 流程写入
+  2. **P0 Boss Rush 阵亡计入主线累计阵亡**：阵亡计数的 `!bossPractice` 补全为 `!bossPractice && !bossRush`，连战失败不再增加档案 `profile.deaths`
+  3. **P0 成就隔离漏洞**：`unlockAchv()` 增加居中模式门禁——单练拦截全部成就，Boss Rush 仅放行「连战之王」，`damageBowser` / `grantSkillCharge` / `applyPower` 等路径无法再在竞技场模式泄漏「屠龙勇士」「烈焰风暴」「登峰造极」等成就；调试 `grantAchv(id)` 改为直接写入，不受该门禁影响
+  4. **P1 竞技场模式仍发整关剩余时间奖励**：城堡终点门（`stepPlayer` 城堡门分支）与旗杆走完分支（`stepAfterFlag`）的 `timeBonus` 统一加模式守卫，单练 / Boss Rush 固定 `+0`，不再凭跳关白拿两万余分
+  5. **P1 单练 / Boss Rush 左侧可退回空走廊导致 Boss 脱战 + 平台过滤引用不同步**：竞技场增加左侧 `x=186 砖` 封口（配合原右侧 `198 砖` 与锁定镜头），玩家无法退出战斗区；`resetLevel` 过滤竞技场平台后同步 `platforms = lv.platforms`，消除残留碰撞体
+  6. **P1 试炼目标被踩成龟壳后掉坑永久丢失试炼**：普通出屏清理条件拆分为「掉出底部无条件判死 / 仅非试炼目标可因左侧出屏清理」，试炼壳掉坑会进入 `dead` 扫描并在 90 帧后重生，仍可用技能完成试炼
+  7. **P2 终章结算文案过期**：8-4 结算行由「累计通关 / 阵亡」改为「完整通关（8-4） / 累计阵亡」，与冒险档案的完整通关口径一致
+  8. **P2 隐藏食人花血条悬空 + Boss 通用血条重复**：`drawEnemy` 的通用血条改为仅在 `visible`（含食人花缩回管内隐藏判定）且 `e.type !== 'bowser'` 时绘制，食人花缩回后不再留悬空血条，Boss 只保留自己绘制的血条
 
 ## 文件
 
