@@ -133,6 +133,8 @@
   #stage.no-crt::after { display: none; }
   .level-btn.locked { opacity: .35; cursor: not-allowed; }
   .level-btn.locked:hover { border-color: #4b5aa8; background: rgba(20,28,70,.82); transform: none; }
+  .btn.locked { opacity: .42; cursor: not-allowed; filter: grayscale(.35); }
+  .btn.locked:hover { transform: none; }
   .level-btn.done { border-color: #3f9d5a; }
   .level-btn.done b::after { content: " ✓"; color: #7dff9a; }
   .btn.small { font-size: 13px; padding: 7px 16px; border-width: 2px; letter-spacing: 1px; box-shadow: 0 4px 0 #a06a00; }
@@ -2373,21 +2375,17 @@ function normalizeTopEntries(raw, diffFixed, perDiff, preserveOrder) {
     coins: Math.max(0, Math.min(999, Math.floor(Number(r.coins) || 0))),
     world: String(r.world || '1-1').slice(0, 8),
     date: String(r.date || '').slice(0, 32),
-    diff: diffFixed || (allowed.includes(r.diff) ? r.diff : 'normal'),
+    diff: diffFixed === 'ngplus' ? (allowed.includes(r.diff) ? r.diff : 'normal') : (diffFixed || (allowed.includes(r.diff) ? r.diff : 'normal')),
     _idx: idx,
   }));
   list.sort((a, b) => (b.score - a.score) || (a._idx - b._idx));
-  let out;
-  if (diffFixed === 'ngplus') out = list.slice(0, lim);
-  else {
-    const counts = { easy: 0, normal: 0, hard: 0 };
-    out = [];
-    for (const r of list) {
-      if (counts[r.diff] >= lim) continue;
-      counts[r.diff]++; out.push(r);
-    }
-    if (!preserveOrder) out.sort((a, b) => (b.score - a.score) || (a._idx - b._idx));
+  const counts = { easy: 0, normal: 0, hard: 0 };
+  const out = [];
+  for (const r of list) {
+    if (counts[r.diff] >= lim) continue;
+    counts[r.diff]++; out.push(r);
   }
+  if (!preserveOrder) out.sort((a, b) => (b.score - a.score) || (a._idx - b._idx));
   if (preserveOrder) out.sort((a, b) => a._idx - b._idx);
   return out.map((r) => { const o = Object.assign({}, r); delete o._idx; return o; });
 }
@@ -2416,7 +2414,7 @@ function recordLeaderboard() {
   let date = '';
   try { date = new Date().toLocaleDateString('zh-CN'); } catch (err) {}
   if (ngPlus) {
-    ngLeaderboard.push({ score: sc, coins: clamp(coins | 0, 0, 999), world, date, diff: 'ngplus' });
+    ngLeaderboard.push({ score: sc, coins: clamp(coins | 0, 0, 999), world, date, diff: runDifficulty });
     ngLeaderboard = normalizeTopEntries(ngLeaderboard, 'ngplus', 8);
     saveNgLeaderboard();
     return;
@@ -2442,6 +2440,7 @@ function snapshotMake() {
     springs: snapshotClone(springs) || [], hammers: snapshotClone(hammers) || [],
     bossFires: snapshotClone(bossFires) || [], items: snapshotClone(items) || [],
     fireballs: snapshotClone(fireballs) || [], vine: snapshotClone(vine),
+    trialRespawns: snapshotClone(trialRespawns) || [],
     usedPipes: Array.from(usedPipes || []).slice(0, 64), bonusVisits: clamp(bonusVisits | 0, 0, PIPE_ROOM_MAX),
     player: pclone, rideIdx: rideIdx | 0,
     cameraX: camera.x, flagY, flagPhase, flagTimer, clearTimer, bossTipShown: !!bossTipShown,
@@ -2467,6 +2466,18 @@ function snapshotValidate(s, expectedLevel) {
     if (!Array.isArray(s[k]) || s[k].length > caps[k]) return false;
   }
   if (!s.usedPipes.every((k) => typeof k === 'string')) return false;
+  if (s.trialRespawns !== undefined) {
+    if (!Array.isArray(s.trialRespawns) || s.trialRespawns.length > 16) return false;
+    const trOk = (r) => r && typeof r === 'object' && !Array.isArray(r)
+      && Number.isFinite(Number(r.timer)) && Number(r.timer) >= 0 && Number(r.timer) <= 600
+      && r.spec && typeof r.spec === 'object' && !Array.isArray(r.spec)
+      && typeof r.spec.t === 'string' && r.spec.t.length <= 20
+      && Number.isFinite(Number(r.spec.x)) && Number(r.spec.x) >= -16 && Number(r.spec.x) <= LEVEL_W + 16
+      && (r.spec.y === undefined || (Number.isFinite(Number(r.spec.y)) && Number(r.spec.y) >= -16 && Number(r.spec.y) <= LEVEL_H + 16))
+      && (r.spec.min === undefined || Number.isFinite(Number(r.spec.min)))
+      && (r.spec.max === undefined || Number.isFinite(Number(r.spec.max)));
+    if (!s.trialRespawns.every(trOk)) return false;
+  }
   const inBounds = (o, minX, maxX, minY, maxY) => Number.isFinite(Number(o.x)) && Number.isFinite(Number(o.y)) && Number(o.x) >= minX && Number(o.x) <= maxX && Number(o.y) >= minY && Number(o.y) <= maxY;
   if (!s.enemies.every((e) => e && typeof e === 'object' && typeof e.type === 'string' && e.type.length <= 20 && inBounds(e, -64, LEVEL_W * TILE + 64, -128, LEVEL_H * TILE + 128))) return false;
   if (!s.platforms.every((pl) => pl && typeof pl === 'object' && inBounds(pl, -128, LEVEL_W * TILE + 128, -64, LEVEL_H * TILE + 64) && Number.isFinite(Number(pl.w)) && Number(pl.w) > 0 && Number(pl.w) <= 320)) return false;
@@ -2491,6 +2502,7 @@ function snapshotApply(s) {
   items = snapshotClone(s.items) || [];
   fireballs = snapshotClone(s.fireballs) || [];
   vine = s.vine ? snapshotClone(s.vine) : null;
+  trialRespawns = Array.isArray(s.trialRespawns) ? snapshotClone(s.trialRespawns).filter((r) => r && typeof r === 'object' && r.spec && typeof r.spec === 'object' && typeof r.spec.t === 'string').slice(0, 16).map((r) => ({ timer: Math.max(0, Math.min(600, Math.floor(Number(r.timer) || 0))), spec: r.spec })) : [];
   usedPipes = new Set((s.usedPipes || []).filter((k) => typeof k === 'string').slice(0, 64));
   bonusVisits = clamp(Math.floor(Number(s.bonusVisits) || 0), 0, PIPE_ROOM_MAX);
   pipeCooldown = clamp(Math.floor(Number(s.pipeCooldown) || 0), 0, 999);
@@ -2561,6 +2573,17 @@ function clearSavedRun() {
   savedRun = null;
   try { localStorage.removeItem('super-mario-classic-run'); } catch (err) {}
 }
+function ensureRestoredTrialTarget() {
+  if (inBonusRoom) return;
+  const w = LEVEL_LIST[clamp(levelIndex, 0, LEVEL_LIST.length - 1)].world;
+  if (!TRIAL_WORLDS.includes(w) || trials.includes(w)) return;
+  if (trialRespawns.length || enemies.some((e) => !e.dead && e.trial)) return;
+  const originals = ((levelMeta && levelMeta.enemies) || []).filter((e) => e.trial);
+  if (!originals.length) return;
+  const added = makeEnemies(originals.map((e) => trialSpecFrom(e)), []);
+  added.forEach((e) => { e.trial = true; e.trialOrigin = trialOriginOf(e); });
+  enemies = enemies.concat(added);
+}
 function restoreSavedRun() {
   const r = savedRun && typeof savedRun === 'object' ? savedRun : null;
   if (!r) { showToast('没有可恢复的上局进度'); return; }
@@ -2589,6 +2612,7 @@ function restoreSavedRun() {
   bossRushFrames = bossRush ? Math.max(0, Math.min(9999999, Math.floor(Number(r.bossRushFrames) || 0))) : 0;
   if (snap) {
     snapshotApply(snap);
+    ensureRestoredTrialTarget();
     showToast('已恢复上局进度：' + LEVEL_LIST[levelIndex].world + ' · ' + (bossRush ? 'BOSS RUSH' : ngPlus ? 'NG+' : DIFF[runDifficulty].label) + (speedrunValid ? '' : ' · 本局不计速通'));
   } else {
     /* 旧版 v1 存档（只有数值没有关卡快照）：不白送无伤与速通，避免读档刷分/刷纪录 */
@@ -2992,8 +3016,9 @@ function resetLevel(fromCheckpoint, keepPower = false, keepRunStats = false) {
     player.atkLv = carryAtkLv; player.atkCharge = carryAtkCharge;
     player.formLv[carry] = carryAtkLv; player.formCharge[carry] = carryAtkCharge;
   }
-  /* 直达竞技场的模式若没有攻击形态，则按单练选择 / BOSS RUSH 固定火焰直接给 Lv.5 形态 */
-  if (arenaEntry && !ATK_DEFS[player.power]) {
+  /* 仅在全新进入竞技场（单练开局 / BOSS RUSH 第 1 场）且没有攻击形态时，按单练选择 / 固定火焰给 Lv.5 形态；
+     阵亡复活、Boss Rush 下一场等 keepPower=true 的重置必须保留真实形态，不能免费补回 Lv.5 */
+  if (arenaEntry && !keepPower && !ATK_DEFS[player.power]) {
     const f = (bossPractice && ATK_DEFS[practiceForm]) ? practiceForm : 'fire';
     player.power = f; player.h = 28; player.y = GROUND_Y - 28;
     player.atkLv = 5; player.atkCharge = 0;
@@ -6906,14 +6931,16 @@ function leaderboardHtml(limit = 3, diff) {
   ).join('');
   return '<div class="leaderboard"><div class="lb-title">' + title + '</div>' + rows + '</div>';
 }
-function ngLeaderboardHtml(limit = 3) {
+function ngLeaderboardHtml(limit = 3, diff) {
+  const useDiff = (typeof diff === 'string' && Object.prototype.hasOwnProperty.call(DIFF, diff)) ? diff : runDifficulty;
   const lim = Math.max(1, Math.min(8, limit | 0 || 3));
-  const board = ngLeaderboard.slice().sort((a, b) => b.score - a.score);
-  if (!board.length) return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 · TOP 0</div><div class="lb-empty">还没有二周目通关记录</div></div>';
+  const board = ngLeaderboard.filter((r) => (r.diff || 'normal') === useDiff).sort((a, b) => b.score - a.score);
+  const title = '二周目 NG+ 排行榜 · ' + DIFF[useDiff].label + ' TOP ' + Math.min(lim, board.length);
+  if (!board.length) return '<div class="leaderboard"><div class="lb-title">' + title + '</div><div class="lb-empty">这个难度还没有二周目记录，快去冲榜吧</div></div>';
   const rows = board.slice(0, lim).map((r, i) =>
     '<div class="lb-row"><span class="lb-rank">' + (i + 1) + '</span><span class="lb-world">' + (r.world || '8-4') + '</span><b>' + pad(r.score, 6) + '</b></div>'
   ).join('');
-  return '<div class="leaderboard"><div class="lb-title">二周目 NG+ 排行榜 TOP ' + Math.min(lim, board.length) + '</div>' + rows + '</div>';
+  return '<div class="leaderboard"><div class="lb-title">' + title + '</div>' + rows + '</div>';
 }
 
 const PANEL_BACK_MAP = {
@@ -6948,6 +6975,7 @@ function setOverlay(kind, data = {}) {
     }).join('');
     const contIdx = clamp(progress.unlocked, 0, LEVEL_LIST.length - 1);
     const contLv = LEVEL_LIST[contIdx];
+    const rushUnlocked = hasAchv('w1');
     html = '<div class="panel title-panel">' +
       '<div class="kicker">8 WORLDS · 32 COURSES · CLASSIC 8-BIT PLATFORMER</div>' +
       '<h1 class="logo-cn">超级马里奥</h1>' +
@@ -6959,7 +6987,7 @@ function setOverlay(kind, data = {}) {
       '</div>' +
       '<div class="level-select classic-grid">' + lvBtns + '</div>' +
       '<div class="btn-row">' +
-      '<button class="btn ghost small" data-action="boss-rush" type="button">BOSS RUSH 连战</button>' +
+      '<button class="btn ghost small' + (rushUnlocked ? '' : ' locked') + '" data-action="boss-rush" type="button" aria-disabled="' + (rushUnlocked ? 'false' : 'true') + '" title="' + (rushUnlocked ? 'BOSS RUSH：连续挑战 8 场库巴' : '未解锁：通关 1-4 王宫前哨后开启') + '">BOSS RUSH 连战' + (rushUnlocked ? '' : ' · 未解锁') + '</button>' +
       '<button class="btn ghost small" data-action="open-practice" type="button">Boss 单练</button>' +
       (hasAchv('all_clear') ? '<button class="btn ghost small" data-action="ng-plus" type="button">二周目 NG+</button>' : '') +
       '</div>' +
@@ -6974,13 +7002,24 @@ function setOverlay(kind, data = {}) {
       leaderboardHtml(3, settings.difficulty) +
       '</div>';
   } else if (kind === 'pause') {
+    const pauseKicker = bossPractice ? 'PAUSED · BOSS PRACTICE · ' + cur.world : bossRush ? 'PAUSED · BOSS RUSH · ' + cur.world : ngPlus ? 'PAUSED · NG+ · ' + cur.world : 'PAUSED · ' + cur.world;
+    let pauseBest = '';
+    if (bossPractice) {
+      const pb = practiceRec(bossPracticeWorld, runDifficulty);
+      if (pb) pauseBest = ' · 单练最佳 ' + fmtRta(pb.ms);
+    } else if (bossRush) {
+      if (bossRushBest) pauseBest = ' · 连战最佳 ' + fmtRta(bossRushBest.ms);
+    } else if (!ngPlus && speedrun[cur.world]) {
+      pauseBest = ' · 最佳 ' + fmtRta(speedrun[cur.world].ms);
+    }
     html = '<div class="panel">' +
-      '<div class="kicker">PAUSED · ' + (bossRush ? 'BOSS RUSH · ' : ngPlus ? 'NG+ · ' : '') + cur.world + '</div>' +
+      '<div class="kicker">' + pauseKicker + '</div>' +
       '<h2 class="panel-title">暂停中</h2>' +
-      '<div class="tip">' + cur.world + ' ' + cur.name + ' · 难度：' + DIFF[runDifficulty].label + ' · 用时 ' + fmtRta((bossRush ? bossRushFrames : rtaFrames) * 1000 / 60) + (speedrun[cur.world] ? ' · 最佳 ' + fmtRta(speedrun[cur.world].ms) : '') + '</div>' +
+      '<div class="tip">' + cur.world + ' ' + cur.name + ' · 难度：' + DIFF[runDifficulty].label + ' · 用时 ' + fmtRta((bossRush ? bossRushFrames : rtaFrames) * 1000 / 60) + pauseBest + '</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="resume" type="button">继续游戏</button>' +
-      (bossRush ? '<button class="btn ghost" data-action="retry-mode" data-mode="bossrush" type="button">重新挑战 BOSS RUSH</button>'
+      (bossPractice ? '<button class="btn ghost" data-action="retry-mode" data-mode="practice" type="button">重新挑战 Boss 单练</button>'
+        : bossRush ? '<button class="btn ghost" data-action="retry-mode" data-mode="bossrush" type="button">重新挑战 BOSS RUSH</button>'
         : ngPlus ? '<button class="btn ghost" data-action="retry-mode" data-mode="ngplus" type="button">重新挑战 NG+</button>'
         : '<button class="btn ghost" data-action="restart" type="button">重新开始本关</button>') +
       '</div>' +
@@ -6989,6 +7028,7 @@ function setOverlay(kind, data = {}) {
       '<button class="btn ghost small" data-action="open-settings" type="button">设置</button>' +
       '<button class="btn ghost small" data-action="open-achv" type="button">成就 ' + achv.unlocked.length + '/' + ACHV_DEFS.length + '</button>' +
       '</div>' +
+      '<div class="btn-row"><button class="btn ghost small" data-action="pause-quit" type="button">返回标题</button></div>' +
       '<div class="tip">按 P / Esc 继续</div>' +
       '</div>';
   } else if (kind === 'settings') {
@@ -7037,15 +7077,15 @@ function setOverlay(kind, data = {}) {
       '<h2 class="panel-title">玩法说明</h2>' +
       '<div class="story-box" style="max-width:min(540px,92vw);font-size:12.5px;line-height:1.7">' +
       '<div><b>操作</b>：' + keyLabel(firstKey('left')) + '/' + keyLabel(firstKey('right')) + ' 移动 · ' + keyLabel(firstKey('down')) + ' 下蹲/进水管 · ' + keyLabel(firstKey('jump')) + ' 跳跃 · ' + keyLabel(firstKey('run')) + ' 加速并发射攻击 · ' + keyLabel(firstKey('pause')) + ' 暂停（Esc 固定为菜单返回/暂停）· ' + keyLabel(firstKey('mute')) + ' 静音 · ' + keyLabel(firstKey('dev')) + ' 开发者模式。设置内可给键盘改键（含暂停/静音/开发者），Esc/Enter 固定为菜单返回/确认；手柄 A 确认、B 返回，方向键/左摇杆导航全菜单；触屏支持 ◀ ▶ ▼ + 跑/跳互换。</div>' +
-      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能与额外分数，重甲/空中敌人双倍充能。除城堡外 24 关各有 1 个技能试炼目标（头顶金色菱形，按世界分级：飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），必须用技能击杀：首次完成 +500 分与 1 格充能，HUD 右上角显示 TRIAL 0/1 → OK；若被踩死/非技能击杀，目标约 1.5 秒后在原地重生（HUD 显示 TRIAL RETRY），可再次用技能击杀，完成前不计。集齐 24 个解锁「试炼大师」。</div>' +
+      '<div><b>踩踏 vs 技能</b>：小怪踩踏一击必杀（刺刺龟背刺不可踩）；技能按伤害多段扣血并显示血条。技能击杀返还充能与额外分数，重甲/空中敌人双倍充能。除城堡外 24 关各有 1 个技能试炼目标（头顶金色菱形，按世界分级：飞行龟 / 刺刺龟 / 刺甲龟 / 乌贼），必须用技能击杀：首次完成 +500 分与 1 格充能，HUD 右上角显示 TRIAL 0/1 → OK；若被踩死/非技能击杀，目标约 1.5 秒后在原地重生（HUD 显示 TRIAL RETRY），可再次用技能击杀，完成前不计；重生队列会随当前局快照保存，读档或从标题继续后仍会按时重生。集齐 24 个解锁「试炼大师」。</div>' +
       '<div><b>四形态独立成长</b>：火焰/冰冻/雷电/回旋镖各自保存等级与充能，换形态读取各自进度；同色花充能升 1 级（Lv.1→9 共需 2/2/2/2/3/3/3/4 朵），达到世界上限后多余花可储存充能（最多 +2 溢出），满溢转分数。切换形态不再跳级追赶：若目标形态落后最高形态 2 级以上，只补 1 格充能，不清空原有充能。</div>' +
       '<div><b>世界等级上限</b>：世界 1 即可升到 Lv.4，每过一个世界 +1，世界 7 解锁 Lv.9；受击/阵亡只降 1 级并保留形态（充能清零），Lv.1 再受击/阵亡才退回小马里奥。</div>' +
       '<div><b>32 关与秘密路线</b>：8 套基础骨架 + 每关独立 Remix 布局与砖块元素 + 每世界专属机关（W2/W5/天空 上升气流、W4/冰封 弹簧、W7/W8 火棒+炮台、城堡竞技场宽平台+各世界专属竞技场机关）；1-1、2-1、5-1、7-1 藏有 V 藤蔓砖进入 Warp Zone 跳关（标题关卡格标 ★）。NG+ 在最大安全断崖上架 1 块全摆动范围避开砖块/火棒/弹簧/炮台的移动平台，上方放 3 枚金币，并追加 3 名紫金皇冠精英（+2 血、+12% 速，技能击杀额外 +150 分与 1 格充能；累计 20 杀解锁「精英猎手」），不是单纯加数值。</div>' +
       '<div><b>下蹲与水管密室</b>：大马里奥站在地面按住 ' + keyLabel(firstKey('down')) + ' 可下蹲（钻矮通道/缩小碰撞箱），水下按住加速下沉；站在任意竖直水管口上按住 ' + keyLabel(firstKey('down')) + ' 约 0.4 秒进入「水管密室」：每关最多探索 2 间，每间有 4 种不同小房间之一，共 5 枚金币（无花块），进入消耗 5 秒（关卡时间与速通计时各 +5 秒），站上出口水管再按住 ' + keyLabel(firstKey('down')) + ' 返回；每根水管每关只能进一次。</div>' +
       '<div><b>元素克制</b>：火克食人花、雷克乌贼/红鱼、冰克刺甲龟、回旋镖破刺刺龟甲，额外伤害随当前形态 Lv.1/4/7 提升为 1/2/3 并加奖励分。</div>' +
-      '<div><b>8 场 Boss 与挑战</b>：8 世界库巴拥有 8 套 AI 流派与前摇预警，二阶段各有新招：三向火 / 沙震 / 潮涌 / 震地 / 风刃 / 冰环 / 铁壁齐射 / 终章狂暴（终章仍为三阶段）；每个城堡竞技场都有可跳上去的加宽平台（约 72–96px），并按世界加入升降台、弹簧、上升气流、竞技场火棒或炮台等专属机关。标题页 BOSS RUSH 可连续挑战 8 场，每击破 1 场中场补给 +1 命与当前形态 1 格充能；失败后可直接「重新挑战 BOSS RUSH」。Boss 单练沿用当前设置难度的命数（简单 5 / 普通 3 / 困难 2）与 Boss 强度，选择页显示各 Boss 招式表，并记录各世界单练最佳用时。全通关后解锁二周目 NG+（敌人血量 +1、速度 +8%、安全深坑平台、3 名精英；通关 8-4 解锁「二周目制霸」）。</div>' +
+      '<div><b>8 场 Boss 与挑战</b>：8 世界库巴拥有 8 套 AI 流派与前摇预警，二阶段各有新招：三向火 / 沙震 / 潮涌 / 震地 / 风刃 / 冰环 / 铁壁齐射 / 终章狂暴（终章仍为三阶段）；每个城堡竞技场都有可跳上去的加宽平台（约 72–96px），并按世界加入升降台、弹簧、上升气流、竞技场火棒或炮台等专属机关。标题页 BOSS RUSH 可连续挑战 8 场（通关 1-4 王宫前哨后解锁，未解锁时按钮呈灰色锁定态并标注「未解锁」），每击破 1 场中场补给 +1 命与当前形态 1 格充能；失败后可直接「重新挑战 BOSS RUSH」。Boss 单练沿用当前设置难度的命数（简单 5 / 普通 3 / 困难 2）与 Boss 强度，选择页显示各 Boss 招式表，并记录各世界单练最佳用时；暂停里「重新挑战」始终留在当前 Boss 单练。全通关后解锁二周目 NG+（敌人血量 +1、速度 +8%、安全深坑平台、3 名精英；通关 8-4 解锁「二周目制霸」）。单练和 Boss Rush 阵亡/下一场不会免费重置为 Lv.5，保留真实形态。</div>' +
       '<div><b>难度与镜头</b>：简单/普通/困难改变生命、敌人血量/数量、Boss 节奏、检查点（简单/普通有第二检查点）与关底补给；镜头可前瞻 42px 并有限回退，允许回头捡漏。</div>' +
-      '<div><b>存档与排行榜</b>：设置内可导出/导入 v2 JSON 存档（含版本校验、字段白名单、数值净化与校验和；v2 缺少或篡改校验和会直接拒绝）。导入前先确认，导入会整体替换全部存档键，并自动把旧存档备份到「恢复导入前备份」；「清除关卡进度」会二次确认并清空进度/试炼/当前局存档（保留成就与榜单）；「清除全部数据」会二次确认并清空全部本地记录。当前局自动存档保存完整关卡快照（含关卡编号绑定、坐标/数量上限校验、砖块、敌人、已探索水管、计时、无伤状态），跨关或越界快照会被拒绝；旧版仅有数值的存档不记录速通与无伤。标题页「完整排行榜」含简单/普通/困难/NG+ TOP 8、BOSS RUSH 最佳、32 关单关速通最佳与清空入口，均为本机本地记录、无联网校验；「冒险档案」统计通关/阵亡/精英击杀/试炼/成就与 32 关明细（★隐藏藤蔓、试炼✓、最佳时间）。终章 8-4 结算可查看制作名单。音乐暂停或静音恢复后会从原位置继续。</div>' +
+      '<div><b>存档与排行榜</b>：设置内可导出/导入 v2 JSON 存档（含版本校验、字段白名单、数值净化与校验和；v2 缺少或篡改校验和会直接拒绝）。导入前先确认，导入会整体替换全部存档键，并自动把旧存档备份到「恢复导入前备份」；「清除关卡进度」会二次确认并清空进度/试炼/当前局存档（保留成就与榜单）；「清除全部数据」会二次确认并清空全部本地记录。当前局自动存档保存完整关卡快照（含关卡编号绑定、坐标/数量上限校验、砖块、敌人、试炼重生队列、已探索水管、计时、无伤状态），跨关或越界快照会被拒绝；旧版仅有数值的存档不记录速通与无伤。暂停面板提供「返回标题」：普通/NG+/Boss Rush 自动保存当前局（水管密室中除外），Boss 单练不写主线存档；单练/连战/NG+ 的暂停最佳与失败结算只显示各自模式记录，不串用主线最高分或单关速通。标题页「完整排行榜」含简单/普通/困难各 TOP 8、二周目 NG+ 按简单/普通/困难分难度各 TOP 8（共 6 榜）、BOSS RUSH 最佳、32 关单关速通最佳与清空入口，均为本机本地记录、无联网校验；「冒险档案」统计通关/阵亡/精英击杀/试炼/成就与 32 关明细（★隐藏藤蔓、试炼✓、最佳时间）。终章 8-4 结算可查看制作名单。音乐暂停或静音恢复后会从原位置继续。</div>' +
       '<div><b>色弱模式</b>：不使用整屏滤镜；花/道具叠加 F/I/T/B/S/M/1 字母徽标，普通敌人叠加 G/K/P/F/B/S/H/L/Q/C/V/U/O/E 字母徽标，砖块叠加 I/E/K/L/M/S 字母，熔岩加白色「!」警示条纹，上升气流加向上箭头，弹体/前摇/形态用 Okabe-Ito 安全色 + 形状徽标 + 分段血条。图例见设置页。</div>' +
       '</div>' +
       '</div>' +
@@ -7064,7 +7104,7 @@ function setOverlay(kind, data = {}) {
       '<button class="btn" data-action="close-achv" type="button">返回</button>' +
       '</div>';
   } else if (kind === 'leaderboard') {
-    const boards = ['easy', 'normal', 'hard'].map((k) => leaderboardHtml(8, k)).join('') + ngLeaderboardHtml(8);
+    const boards = ['easy', 'normal', 'hard'].map((k) => leaderboardHtml(8, k)).join('') + ['easy', 'normal', 'hard'].map((k) => ngLeaderboardHtml(8, k)).join('');
     const brHtml = bossRushBest
       ? '<div class="leaderboard"><div class="lb-title">BOSS RUSH 最佳全程（8 场连战）</div><div class="lb-row"><span class="lb-rank">★</span><span class="lb-world">8 场全程</span><b>' + fmtRta(bossRushBest.ms) + '</b></div><div class="lb-row"><span class="lb-rank"></span><span class="lb-world">' + (bossRushBest.date || '') + '</span><b></b></div></div>'
       : '<div class="leaderboard"><div class="lb-title">BOSS RUSH 最佳全程（8 场连战）</div><div class="lb-empty">尚无通关记录</div></div>';
@@ -7196,8 +7236,8 @@ function setOverlay(kind, data = {}) {
       (finalLevel && !bossRush ? '<button class="btn ghost" data-action="open-credits" data-from="clear" type="button">制作名单</button>' : '') +
       (finalLevel ? '<button class="btn ghost" data-action="back-title" type="button">返回标题</button>' : '') +
       '</div>' +
-      '<div class="tip">' + (finalLevel ? '最高分 ' + pad(data.best || 0, 6) + (bossRush ? ' · BOSS RUSH 完成（全程计时记入最佳）' : ngPlus ? ' · 已记入二周目排行榜' : ' · 已记入本地排行榜 · 难度 ' + DIFF[runDifficulty].label) : (bossRush ? '下一场：' + nextLv.world + ' ' + nextLv.name + ' · 中场补给已到账，继续连战' : '下一关：' + nextLv.world + ' ' + nextLv.name + ' · 强化状态保留')) + '</div>' +
-      (!bossRush && finalLevel ? (ngPlus ? ngLeaderboardHtml(3) : leaderboardHtml(3, runDifficulty)) : '') +
+      '<div class="tip">' + (finalLevel ? (bossRush ? 'BOSS RUSH 完成（全程计时记入最佳）' : ngPlus ? '已记入二周目排行榜 · 难度 ' + DIFF[runDifficulty].label : '最高分 ' + pad(data.best || 0, 6) + ' · 已记入本地排行榜 · 难度 ' + DIFF[runDifficulty].label) : (bossRush ? '下一场：' + nextLv.world + ' ' + nextLv.name + ' · 中场补给已到账，继续连战' : '下一关：' + nextLv.world + ' ' + nextLv.name + ' · 强化状态保留')) + '</div>' +
+      (!bossRush && finalLevel ? (ngPlus ? ngLeaderboardHtml(3, runDifficulty) : leaderboardHtml(3, runDifficulty)) : '') +
       '</div>';
     }
   } else if (kind === 'practice') {
@@ -7244,6 +7284,14 @@ function setOverlay(kind, data = {}) {
     const goMode = data.mode || 'normal';
     const goTitle = goMode === 'bossrush' ? 'BOSS RUSH 失败' : goMode === 'ngplus' ? 'NG+ 失败' : goMode === 'practice' ? 'Boss 单练结束' : '游戏结束';
     const retryLabel = goMode === 'bossrush' ? '重新挑战 BOSS RUSH' : goMode === 'ngplus' ? '重新挑战 NG+' : goMode === 'practice' ? '再练一次' : '再来一局';
+    let goBestRow = '';
+    if (goMode === 'normal') goBestRow = '<div class="total"><span>最高分</span><b>' + pad(bestScore, 6) + '</b></div>';
+    else if (goMode === 'ngplus') {
+      const ngBest = ngLeaderboard.filter((r) => (r.diff || 'normal') === runDifficulty).reduce((m, r) => Math.max(m, r.score || 0), 0);
+      if (ngBest > 0) goBestRow = '<div class="total"><span>二周目最高分（' + DIFF[runDifficulty].label + '）</span><b>' + pad(ngBest, 6) + '</b></div>';
+    } else if (goMode === 'bossrush' && bossRushBest) {
+      goBestRow = '<div class="total"><span>连战最佳全程</span><b>' + fmtRta(bossRushBest.ms) + '</b></div>';
+    }
     html = '<div class="panel">' +
       '<div class="kicker">' + (goMode === 'bossrush' ? 'BOSS RUSH FAILED' : goMode === 'ngplus' ? 'NG+ FAILED' : goMode === 'practice' ? 'BOSS PRACTICE' : 'GAME OVER') + '</div>' +
       '<h2 class="panel-title red">' + goTitle + '</h2>' +
@@ -7254,7 +7302,7 @@ function setOverlay(kind, data = {}) {
       '<div><span>到达进度</span><b>' + (data.progress || 0) + '%</b></div>' +
       '<div><span>难度</span><b>' + DIFF[runDifficulty].label + ' · ' + DIFF[runDifficulty].lives + ' 命</b></div>' +
       (goMode === 'practice' && practiceRec(bossPracticeWorld, runDifficulty) ? '<div><span>单练最佳（' + DIFF[runDifficulty].label + '）</span><b>' + fmtRta(practiceRec(bossPracticeWorld, runDifficulty).ms) + '</b></div>' : '') +
-      '<div class="total"><span>最高分</span><b>' + pad(bestScore, 6) + '</b></div>' +
+      goBestRow +
       '</div>' +
       '<div class="btn-row">' +
       '<button class="btn" data-action="retry-mode" data-mode="' + goMode + '" type="button">' + retryLabel + '</button>' +
@@ -7292,8 +7340,17 @@ overlayEl.addEventListener('click', (e) => {
   try { btn.blur(); } catch (err) {}
   ensureAudio();
   if (action === 'start' || action === 'replay' || action === 'restart') {
-    const lvl = btn.dataset.level !== undefined ? parseInt(btn.dataset.level, 10) : levelIndex;
-    startNewRun(Number.isFinite(lvl) ? lvl : 0);
+    if (action === 'restart' && bossPractice) startBossPractice(bossPracticeWorld);
+    else {
+      const lvl = btn.dataset.level !== undefined ? parseInt(btn.dataset.level, 10) : levelIndex;
+      startNewRun(Number.isFinite(lvl) ? lvl : 0);
+    }
+  } else if (action === 'pause-quit') {
+    const msg = bossPractice ? '返回标题？Boss 单练不会保存当前练习进度。' : inBonusRoom ? '返回标题？水管密室内不保存，将回到进入密室前的自动存档。' : '返回标题？当前局会自动保存，下次可从标题页恢复。';
+    if (!window.confirm(msg)) return;
+    if (!bossPractice && !inBonusRoom) saveRun();
+    returnToTitle();
+    showToast(bossPractice ? '已退出 Boss 单练' : '已返回标题，进度已保留');
   } else if (action === 'resume-run') {
     restoreSavedRun();
   } else if (action === 'retry-mode') {

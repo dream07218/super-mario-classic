@@ -298,7 +298,7 @@ function pageSuite() {
   const bossNgHp = d.meta().boss[0] && d.meta().boss[0].maxHp;
   ok(bossNgHp === bossNormalHp + 1, `NG+ Boss 血量 +1（普通 ${bossNormalHp} / NG+ ${bossNgHp}）`);
   finish();
-  ok(d.ngBoard().some((e) => e.diff === 'ngplus'), 'NG+ 成绩写入独立 ng 榜');
+  ok(d.ngBoard().some((e) => e.diff === 'normal'), 'NG+ 成绩写入独立 ng 榜（按当前难度）');
   ok(!d.leaderboard().some((e) => e.diff === 'ngplus'), 'NG+ 不污染普通榜');
   data.boards = { lb: d.leaderboard().map((e) => e.diff), ng: d.ngBoard().map((e) => e.diff), bossNormalHp, bossNgHp };
 
@@ -527,6 +527,76 @@ function pageSuite() {
   } catch (e) { ok(false, '第八轮抽查异常：' + (e && e.message ? e.message : String(e))); }
   data.v8 = v8;
 
+  // 16) 第九轮 8 项修复抽查：单练暂停 / 回标题 / 形态保留 / 试炼快照 / 分难度 NG+ 榜 / 锁定按钮
+  const v9 = {};
+  try {
+    const ovText = () => ((document.getElementById('overlay') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+    const die = (n) => { for (let k = 0; k < (n || 6) && d.state().overlay !== 'gameover'; k++) { d.setTime(0.01); d.tick(160, false); } };
+    d.setSettings({ difficulty: 'normal', bgm: false, sfx: false, colorblind: false, keys: null });
+    d.showTitle(); d.resetAchv(); d.resetProfile(); d.resetTrials(); d.setSpeedrun('1-4', 5000);
+    d.startBossPractice(1); d.tick(2, false); d.pause(true);
+    const pText = ovText();
+    ok(pText.includes('PAUSED · BOSS PRACTICE · 1-4') && !pText.includes('00:05.00') && !!document.querySelector('#overlay [data-action="retry-mode"][data-mode="practice"]') && !!document.querySelector('#overlay [data-action="pause-quit"]') && !document.querySelector('#overlay [data-action="restart"]'), '单练暂停显示专属标题/最佳，不串主线速通，提供单练重开与返回标题');
+    click('#overlay [data-action="retry-mode"][data-mode="practice"]'); d.tick(2, false);
+    const prAfter = d.state();
+    ok(d.practiceState().active === true && prAfter.overlay === null && prAfter.world === '1-4' && prAfter.power === 'fire' && prAfter.atkLv === 5 && prAfter.x >= 2975, '单练暂停重开仍留在单练并回到竞技场入口');
+    v9.practicePause = { active: d.practiceState().active, world: prAfter.world, lv: prAfter.atkLv };
+
+    d.showTitle(); d.startBossRush(); d.tick(1, false); d.setForm('fire', 1, 0); d.setTime(0.01); d.tick(140, false);
+    const rd = d.state();
+    ok(rd.power === 'small' && rd.atkLv === 1 && rd.lives === 2 && rd.overlay === null, 'Boss Rush Lv.1 阵亡只退回小马里奥，不免费补回 Lv.5');
+    d.showTitle(); d.startBossRush(); d.power('big'); d.nextLevel(); d.tick(1, false);
+    ok(d.state().world === '2-4' && d.state().power === 'big' && d.state().atkLv === 1, 'Boss Rush 下一场保留无形态（大马里奥不再补 Lv.5）');
+    v9.form = { rushDeath: rd.power, nextBig: d.state().power };
+
+    d.showTitle(); d.resetTrials(); d.start(); d.god(true); d.setLevel(0); d.tick(2, false);
+    const tt = d.trialState(); const te = tt.enemies.find((x) => x.type === 'flykoopa');
+    let snapOk = false;
+    if (te) {
+      d.setEnemy(te.idx, { state: 'shell', y: 320, vy: 2, vx: 0, active: true, trial: true, dead: false }); d.tick(4, false);
+      d.saveRun(); const sr = d.savedRun(); const so = JSON.parse(sr.snap);
+      const hasQueue = Array.isArray(so.trialRespawns) && so.trialRespawns.length === 1;
+      d.showTitle(); d.restoreSavedRun(); d.tick(100, false);
+      const after = d.trialState();
+      snapOk = hasQueue && after.respawns.length === 0 && after.enemies.some((x) => !x.dead);
+      if (snapOk) { d.hitEnemy(after.enemies.find((x) => !x.dead).idx, 99, 'skill'); d.tick(2, false); snapOk = d.trials().includes('1-1'); }
+    }
+    ok(snapOk, '试炼目标重生队列进快照，恢复后按时重生且可用技能完成');
+    v9.trialSnap = snapOk;
+    d.god(false);
+
+    d.showTitle(); d.resetAchv(); d.resetProfile(); d.start(); d.god(true); d.setLevel(31); d.clearEnemies(); d.teleport(205 * 16, 200);
+    for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false);
+    const best0 = localStorage.getItem('super-mario-classic-best');
+    d.showTitle(); d.grantAchv('w1'); d.startBossRush(); d.god(true);
+    for (let r = 0; r < 8; r++) { d.bossHp(1); d.hitEnemy(0, 1, 'skill'); d.teleport(205 * 16, 200); for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false); if (r < 7) d.nextLevel(); }
+    const rt = ovText();
+    ok(best0 && d.state().score === 86100 && !rt.includes('最高分') && rt.includes('总分086100') && rt.includes('BOSS RUSH 完成'), 'Boss Rush 终章不再显示主线最高分，总分与连战口径一致');
+    d.showTitle(); d.startBossRush(); d.god(false); die(6);
+    ok(d.state().overlay === 'gameover' && !ovText().includes('最高分') && ovText().includes('连战最佳全程'), 'Boss Rush 失败面板显示连战最佳用时，不串主线最高分');
+    d.showTitle(); d.grantAchv('all_clear'); d.setSettings({ difficulty: 'easy', bgm: false, sfx: false }); d.startNgPlus(); d.god(true); d.setLevel(31); d.clearEnemies(); d.teleport(205 * 16, 200);
+    for (let k = 0; k < 40 && d.state().overlay !== 'clear'; k++) d.tick(10, false);
+    const ngTxt = ovText(); const ngB = d.ngBoard();
+    ok(d.state().overlay === 'clear' && ngTxt.includes('二周目 NG+ 排行榜 · 简单') && !ngTxt.includes('最高分') && ngB.some((e) => e.diff === 'easy') && ngB.every((e) => ['easy', 'normal', 'hard'].includes(e.diff)), 'NG+ 结算按简单难度榜单展示并记录难度');
+    v9.ng = { diffs: ngB.map((e) => e.diff) };
+
+    d.showTitle(); d.setSettings({ difficulty: 'normal' }); d.resetAchv(); d.showTitle();
+    const lockBtn = document.querySelector('#overlay [data-action="boss-rush"]');
+    ok(!!lockBtn && lockBtn.classList.contains('locked') && lockBtn.getAttribute('aria-disabled') === 'true' && /未解锁/.test(lockBtn.textContent || ''), '未通关 1-4 时 BOSS RUSH 按钮呈锁定态');
+    d.grantAchv('w1'); d.showTitle();
+    const openBtn = document.querySelector('#overlay [data-action="boss-rush"]');
+    ok(!!openBtn && !openBtn.classList.contains('locked') && openBtn.getAttribute('aria-disabled') === 'false', '通关 1-4 后 BOSS RUSH 按钮解锁');
+
+    const oldConfirm = window.confirm; window.confirm = () => true;
+    d.god(false); d.showTitle(); d.start(); d.tick(2, false); d.pause(true);
+    click('#overlay [data-action="pause-quit"]'); d.tick(1, false);
+    window.confirm = oldConfirm;
+    const sq = d.savedRun();
+    ok(d.state().mode === 'title' && d.state().overlay === 'title' && !!sq && sq.levelIndex === 0 && sq.bossRush === false, '暂停返回标题保留当前局自动存档');
+    v9.quit = { saved: !!sq };
+  } catch (e) { ok(false, '第九轮抽查异常：' + (e && e.message ? e.message : String(e))); }
+  data.v9 = v9;
+
   d.showTitle();
   return { ok: fails.length === 0, fails, data };
 }
@@ -570,7 +640,7 @@ try {
     for (const f of failures) console.error(' - ' + f);
     process.exitCode = 1;
   } else {
-    console.log('SMOKE PASS · 15 组运行时检查 · 0 page errors · 0 console errors');
+    console.log('SMOKE PASS · 16 组运行时检查 · 0 page errors · 0 console errors');
   }
 } catch (err) {
   console.error('SMOKE ERROR: ' + (err && err.stack || err));
