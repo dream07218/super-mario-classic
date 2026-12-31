@@ -249,7 +249,7 @@ function pageSuite() {
   data.rush = { frames: rsEnd.bossRushFrames, ms: rushBest && rushBest.ms, midLives, midCharge };
 
   d.startBossRush();
-  for (let k = 0; k < 3; k++) { d.hurt(); d.tick(150, false); }
+  for (let k = 0; k < 40 && d.state().overlay !== 'gameover'; k++) { d.hurt(); d.tick(150, false); }
   const go1 = d.state();
   const btn1 = document.querySelector('#overlay [data-action="retry-mode"]');
   ok(go1.overlay === 'gameover' && btn1 && btn1.dataset.mode === 'bossrush', 'BOSS RUSH 失败保留重新挑战按钮');
@@ -315,6 +315,8 @@ function pageSuite() {
   ok(srun7 && srun7.levelIndex === 7 && srun7.atkLv === 9 && srun7.bossRush === true && srun7.bossRushFrames === 50 && srun7.runDifficulty === 'normal', '净化：当前局（Boss Rush）');
   const srun5 = JSON.parse(d.sanitize('super-mario-classic-run', JSON.stringify({ levelIndex: 5, ngPlus: true, runDifficulty: 'hard' })) || 'null');
   ok(srun5 && srun5.ngPlus === true && srun5.bossRush === false && srun5.runDifficulty === 'hard', '净化：当前局（NG+）');
+  const sprac = JSON.parse(d.sanitize('super-mario-classic-practice', JSON.stringify({ '1': { ms: 5000, date: 'old' }, '2|hard': { ms: 1234, date: 'new' }, '3|weird': { ms: 1 }, 'x|normal': { ms: 2 } })) || 'null');
+  ok(sprac && sprac['1|normal'] && sprac['1|normal'].ms === 5000 && sprac['2|hard'] && sprac['2|hard'].ms === 1234 && !sprac['3|weird'] && !sprac['1'], '净化：单练记录迁移旧键并保留 世界|难度 键');
   data.sanitize = { progress: spg, run7: srun7 };
 
   // 11) 失焦自动暂停、Esc 恢复
