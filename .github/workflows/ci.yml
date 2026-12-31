@@ -12,9 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Static self-check (syntax / duplicates / feature markers)
         run: node tools/selfcheck.mjs
+      - name: Runtime smoke test (headless Chrome CDP)
+        run: node tools/smoke.mjs
       - name: Check required files
         run: |
           test -f index.html
@@ -23,6 +25,7 @@ jobs:
           test -f preview.png
           test -f .nojekyll
           test -f tools/selfcheck.mjs
+          test -f tools/smoke.mjs
           test -f desktop-app/index.html
       - name: Desktop index.html must match web build
         run: cmp -s index.html desktop-app/index.html

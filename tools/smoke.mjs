@@ -1,0 +1,422 @@
+#!/usr/bin/env node
+// Super Mario Classic · 运行时冒烟测试（Node 22+，零 npm 依赖）
+// 用 Node 内置 WebSocket 连接无头 Chrome / Edge 的 CDP，真实加载 index.html 并验证核心玩法。
+// 本地：node tools/smoke.mjs      CI：同上（Node 22）
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const htmlUrl = pathToFileURL(join(root, 'index.html')).href;
+
+function findChrome() {
+  const env = process.env.CHROME_BIN || process.env.CHROME_PATH;
+  if (env && existsSync(env)) return env;
+  const candidates = process.platform === 'win32'
+    ? [
+        join(process.env.PROGRAMFILES || '', 'Google/Chrome/Application/chrome.exe'),
+        join(process.env['PROGRAMFILES(X86)'] || '', 'Google/Chrome/Application/chrome.exe'),
+        join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+        join(process.env['PROGRAMFILES(X86)'] || '', 'Microsoft/Edge/Application/msedge.exe'),
+        join(process.env.PROGRAMFILES || '', 'Microsoft/Edge/Application/msedge.exe'),
+      ]
+    : process.platform === 'darwin'
+      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge']
+      : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'];
+  return candidates.find((p) => p && existsSync(p)) || null;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function launchChrome() {
+  const bin = findChrome();
+  if (!bin) throw new Error('找不到 Chrome / Edge，可通过 CHROME_BIN 指定浏览器路径');
+  const profile = mkdtempSync(join(tmpdir(), 'mario-smoke-'));
+  const args = [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run',
+    '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
+    '--mute-audio', '--window-size=1280,800', 'about:blank',
+  ];
+  const proc = spawn(bin, args, { stdio: 'ignore' });
+  let port = null;
+  for (let i = 0; i < 200; i++) {
+    const portFile = join(profile, 'DevToolsActivePort');
+    if (existsSync(portFile)) {
+      const lines = readFileSync(portFile, 'utf8').trim().split(/\r?\n/);
+      if (lines[0] && lines[1]) { port = Number(lines[0]); break; }
+    }
+    if (proc.exitCode !== null) break;
+    await sleep(50);
+  }
+  if (!port) { try { proc.kill(); } catch {} throw new Error('无头浏览器启动超时（未生成 DevToolsActivePort）'); }
+  let target = null;
+  for (let i = 0; i < 100; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' });
+      if (res.ok) { target = await res.json(); break; }
+    } catch {}
+    await sleep(60);
+  }
+  if (!target || !target.webSocketDebuggerUrl) { try { proc.kill(); } catch {} throw new Error('无法创建 CDP 调试页面'); }
+  return { bin, proc, profile, target };
+}
+
+function connectCdp(wsUrl) {
+  return new Promise((resolveConn, rejectConn) => {
+    const ws = new WebSocket(wsUrl);
+    let seq = 0;
+    const pending = new Map();
+    const pageErrors = [];
+    const consoleErrors = [];
+    const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+      const id = ++seq;
+      pending.set(id, { resolveSend, rejectSend, method });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    ws.addEventListener('message', (ev) => {
+      let msg;
+      try { msg = JSON.parse(String(ev.data)); } catch { return; }
+      if (msg.id && pending.has(msg.id)) {
+        const { resolveSend, rejectSend, method } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) rejectSend(new Error(`${method}: ${msg.error.message || JSON.stringify(msg.error)}`));
+        else resolveSend(msg.result);
+        return;
+      }
+      if (msg.method === 'Runtime.exceptionThrown') {
+        const d = msg.params.exceptionDetails || {};
+        const text = (d.exception && (d.exception.description || d.exception.value)) || d.text || 'exception';
+        pageErrors.push(String(text).split('\n')[0]);
+      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        consoleErrors.push((msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' '));
+      }
+    });
+    ws.addEventListener('error', (e) => rejectConn(new Error('WebSocket 连接失败：' + (e.message || e.type))));
+    ws.addEventListener('open', () => resolveConn({ ws, send, pageErrors, consoleErrors }));
+  });
+}
+
+function pageSuite() {
+  const d = window.__MARIO__.debug;
+  d.auto(false);
+  const fails = [];
+  const data = {};
+  const ok = (cond, msg) => { if (!cond) fails.push(msg); return !!cond; };
+  const click = (sel) => { const el = document.querySelector(sel); if (el) el.click(); return !!el; };
+  const finish = () => {
+    d.setLevel(31); d.god(true); d.clearEnemies(); d.teleport(205 * 16, 180);
+    for (let t = 0; t < 14 && d.state().overlay !== 'clear'; t++) d.tick(20, false);
+    d.god(false);
+  };
+  try { localStorage.clear(); } catch (e) {}
+  d.setSettings({ difficulty: 'normal', keys: null, touchSize: 64, muted: false, gpSwap: false, touchSwap: false, colorblind: false });
+  d.showTitle();
+  ok(!!document.getElementById('overlay'), '标题覆盖层存在');
+
+  // 1) 基础启动与主循环
+  d.start();
+  d.tick(30, false);
+  let s = d.state();
+  ok(s.mode === 'play' && s.level === 0 && s.lives === 3, '开始普通难度 1-1（3 命）');
+  data.start = { mode: s.mode, world: s.world, lives: s.lives };
+
+  // 2) 下蹲：大马里奥缩小碰撞箱、蹲下不能跳、松开恢复
+  d.setLevel(0);
+  d.applyPower('fireflower');
+  d.tick(2, false);
+  const bigH = d.state().h;
+  d.input({ down: true });
+  d.tick(3, false);
+  const duck = d.state();
+  d.input({ jump: true });
+  d.tick(2, false);
+  const duckJump = d.state();
+  d.input({ down: false, jump: false });
+  d.tick(3, false);
+  const stand = d.state();
+  ok(bigH > 16 && duck.h === 16 && duck.ducking === true, `下蹲碰撞箱 16px（实际 h=${duck.h} ducking=${duck.ducking}）`);
+  ok(Math.abs(duckJump.y - duck.y) < 1, '下蹲时不能起跳');
+  ok(stand.h === bigH && !stand.ducking, '松开下蹲恢复大马里奥碰撞箱');
+  data.crouch = { bigH, duckH: duck.h, standH: stand.h };
+
+  // 3) 水管密室：进入、计时冻结、离开、同一根管只能进一次
+  const p0 = d.pipes()[0];
+  d.teleport(p0.x + 10, p0.top - d.state().h);
+  d.tick(4, false);
+  const t0 = d.state();
+  d.input({ down: true });
+  d.tick(30, false);
+  const inB = d.state();
+  const bInfo = d.bonus();
+  d.tick(70, false);
+  const t1 = d.state();
+  d.input({ down: false });
+  ok(inB.inBonusRoom === true, '水管密室：按住下进入');
+  ok(inB.time === t1.time && inB.rtaFrames === t1.rtaFrames, '水管密室：关卡时间与速通计时冻结');
+  d.teleport(34 * 16 + 10, 10 * 16 - d.state().h);
+  d.tick(4, false);
+  d.input({ down: true });
+  d.tick(30, false);
+  const back = d.state();
+  d.input({ down: false });
+  d.tick(60, false);
+  ok(back.inBonusRoom === false && back.world === '1-1', '水管密室：出口水管返回原关卡');
+  d.teleport(p0.x + 10, p0.top - d.state().h);
+  d.tick(2, false);
+  d.input({ down: true });
+  d.tick(30, false);
+  const again = d.state();
+  d.input({ down: false });
+  ok(again.inBonusRoom === false, '水管密室：同一根水管每关只探索一次');
+  data.pipe = { pipes: d.pipes().length, coins: bInfo.coins, reenter: again.inBonusRoom };
+
+  // 4) 水下按 ↓ 加速下沉
+  d.setLevel(8);
+  d.teleport(20 * 16, 70, 0, 0);
+  d.tick(3, false);
+  const w0 = d.state();
+  d.input({ down: true });
+  d.tick(25, false);
+  const w1 = d.state();
+  d.input({ down: false });
+  ok(w0.theme === 'water' && w1.y > w0.y + 5 && w1.vy > 1.2, `水下下潜加速（dy=${(w1.y - w0.y).toFixed(1)} vy=${w1.vy.toFixed(2)}）`);
+
+  // 5) 32 关真实差异：32 个不同 layoutHash + 每世界机关 + 城堡平台
+  const hashes = new Set();
+  const missing = [];
+  for (let i = 0; i < 32; i++) {
+    d.setLevel(i);
+    const m = d.meta();
+    const st = d.state();
+    const w = st.world;
+    const castle = w.endsWith('-4');
+    hashes.add(st.layoutHash);
+    if (w.startsWith('2-') && !castle && m.theme !== 'water' && !(m.winds > 0)) missing.push(w + ':wind');
+    if (w.startsWith('4-') && !castle && !(m.springs > 0)) missing.push(w + ':spring');
+    if (m.theme === 'ice' && !(m.springs > 0)) missing.push(w + ':ice-spring');
+    if ((w.startsWith('7-') || w.startsWith('8-')) && !castle && !(m.firebars > 0 && m.cannons > 0)) missing.push(w + ':hazard');
+    if (castle && !(m.platforms > 0)) missing.push(w + ':castle-platform');
+  }
+  ok(hashes.size === 32, `32 关 layoutHash 应互不相同（实际 ${hashes.size}）`);
+  ok(missing.length === 0, '每世界机关缺失：' + missing.join(', '));
+  d.showTitle(); d.setSettings({ difficulty: 'easy' }); d.start(); d.setLevel(0);
+  const easyHaz = d.meta().firebars;
+  d.showTitle(); d.setSettings({ difficulty: 'hard' }); d.start(); d.setLevel(0);
+  const hardHaz = d.meta().firebars;
+  ok(easyHaz === 0 && hardHaz >= 1, `困难场地火棒（easy=${easyHaz} hard=${hardHaz}）`);
+  data.signature = { hashes: hashes.size, missing, easyHaz, hardHaz };
+
+  // 6) 难度每局锁定：简单开局切困难，本局仍简单，不通关困难成就
+  d.showTitle(); d.setSettings({ difficulty: 'easy' }); d.start();
+  d.setSettings({ difficulty: 'hard' });
+  const locked = d.state();
+  ok(locked.runDifficulty === 'easy' && locked.runLocked === true, '中途切难度不影响当前局');
+  finish();
+  ok(!d.achvList().includes('hard'), '简单开局中途切困难不能解锁困难成就');
+  data.diffLock = { run: locked.runDifficulty, hardAchv: d.achvList().includes('hard') };
+
+  // 7) BOSS RUSH 全程计时、中场补给、最终最佳、失败保留模式
+  try { localStorage.removeItem('super-mario-classic-bossrush'); localStorage.removeItem('super-mario-classic-run'); } catch (e) {}
+  d.setSettings({ difficulty: 'normal' });
+  d.showTitle(); d.startBossRush();
+  d.applyPower('fireflower'); d.setForm('fire', 1, 0);
+  d.tick(60, false);
+  const rs0 = d.state();
+  d.god(true);
+  let rewardText = false, midLives = 0, midCharge = 0;
+  const rushBaseLives = rs0.lives;
+  for (let k = 0; k < 8; k++) {
+    d.clearEnemies(); d.teleport(205 * 16, 180);
+    for (let t = 0; t < 14 && d.state().overlay !== 'clear'; t++) d.tick(20, false);
+    if (k === 0) rewardText = (document.getElementById('overlay').textContent || '').includes('中场补给');
+    if (k < 7) {
+      click('#overlay [data-action="next"]');
+      if (k === 0) { const a = d.state(); midLives = a.lives - rushBaseLives; midCharge = a.atkLv > 1 || a.atkCharge > 0 ? 1 : 0; }
+    }
+  }
+  d.god(false);
+  const rsEnd = d.state();
+  const rushBest = JSON.parse(localStorage.getItem('super-mario-classic-bossrush') || 'null');
+  ok(rs0.bossRush === true && rs0.bossRushFrames >= 60, 'BOSS RUSH 启动并累加全程帧');
+  ok(rewardText, 'BOSS RUSH 中场补给文案');
+  ok(midLives >= 1 && midCharge >= 1, `BOSS RUSH 中场 +1 命 +1 充能（lives+${midLives}）`);
+  ok(!!rushBest && rushBest.ms > 1000, `BOSS RUSH 最佳为全程用时（实际 ${rushBest && rushBest.ms}ms）`);
+  ok(rsEnd.bossRushFrames >= 60, 'BOSS RUSH 8 场全程累计帧');
+  ok(!!document.querySelector('#overlay [data-action="back-title"]'), 'BOSS RUSH 最终结算有返回标题');
+  data.rush = { frames: rsEnd.bossRushFrames, ms: rushBest && rushBest.ms, midLives, midCharge };
+
+  d.startBossRush();
+  for (let k = 0; k < 3; k++) { d.hurt(); d.tick(150, false); }
+  const go1 = d.state();
+  const btn1 = document.querySelector('#overlay [data-action="retry-mode"]');
+  ok(go1.overlay === 'gameover' && btn1 && btn1.dataset.mode === 'bossrush', 'BOSS RUSH 失败保留重新挑战按钮');
+  if (btn1) btn1.click();
+  const go1a = d.state();
+  ok(go1a.bossRush === true && go1a.level === 3 && go1a.mode === 'play', '重新挑战 BOSS RUSH 保持模式');
+  d.grantAchv('all_clear');
+  d.startNgPlus();
+  for (let k = 0; k < 3; k++) { d.hurt(); d.tick(150, false); }
+  const btn2 = document.querySelector('#overlay [data-action="retry-mode"]');
+  ok(btn2 && btn2.dataset.mode === 'ngplus', 'NG+ 失败保留重新挑战按钮');
+  if (btn2) btn2.click();
+  const go2a = d.state();
+  ok(go2a.ngPlus === true && go2a.level === 0 && go2a.mode === 'play', '重新挑战 NG+ 保持模式');
+  data.gameover = { bossRush: btn1 ? btn1.dataset.mode : null, ng: btn2 ? btn2.dataset.mode : null };
+
+  // 8) 当前局自动存档：标题页恢复上局（含 Boss Rush 计时）
+  try { localStorage.removeItem('super-mario-classic-run'); } catch (e) {}
+  d.setSettings({ difficulty: 'normal' }); d.showTitle();
+  d.start(); d.applyPower('fireflower'); d.setForm('fire', 3, 1);
+  d.saveRun();
+  ok(!!localStorage.getItem('super-mario-classic-run'), '当前局写入 localStorage');
+  d.showTitle();
+  ok(!!document.querySelector('#overlay [data-action="resume-run"]'), '标题页出现恢复上局按钮');
+  click('#overlay [data-action="resume-run"]');
+  const rr = d.state();
+  ok(rr.power === 'fire' && rr.atkLv === 3 && rr.atkCharge === 1 && rr.runLocked === true && rr.overlay === null, '恢复上局：形态 / 等级 / 充能 / 难度锁');
+  d.startBossRush(); d.tick(60, false); d.saveRun(); d.showTitle();
+  click('#overlay [data-action="resume-run"]');
+  const rrush = d.state();
+  ok(rrush.bossRush === true && rrush.level === 3 && rrush.bossRushFrames >= 60, '恢复上局：BOSS RUSH 及全程计时保留');
+  data.resume = { power: rr.power, lv: rr.atkLv, rushFrames: rrush.bossRushFrames };
+
+  // 9) 分难度排行榜 + 独立 NG+ 榜 + NG+ Boss 血量
+  d.showTitle(); d.setSettings({ difficulty: 'hard' }); d.start(); finish();
+  const lbH = d.leaderboard();
+  ok(lbH.some((e) => e.diff === 'hard'), '困难成绩写入 hard 榜');
+  d.showTitle(); d.setSettings({ difficulty: 'easy' }); d.start(); finish();
+  const lbE = d.leaderboard();
+  ok(lbE.some((e) => e.diff === 'easy') && lbE.some((e) => e.diff === 'hard'), '简单与困难分榜保存');
+  d.setSettings({ difficulty: 'normal' }); d.showTitle();
+  d.setLevel(3);
+  const bossNormalHp = d.meta().boss[0] && d.meta().boss[0].maxHp;
+  d.showTitle(); d.startNgPlus();
+  d.setLevel(3);
+  const bossNgHp = d.meta().boss[0] && d.meta().boss[0].maxHp;
+  ok(bossNgHp === bossNormalHp + 1, `NG+ Boss 血量 +1（普通 ${bossNormalHp} / NG+ ${bossNgHp}）`);
+  finish();
+  ok(d.ngBoard().some((e) => e.diff === 'ngplus'), 'NG+ 成绩写入独立 ng 榜');
+  ok(!d.leaderboard().some((e) => e.diff === 'ngplus'), 'NG+ 不污染普通榜');
+  data.boards = { lb: d.leaderboard().map((e) => e.diff), ng: d.ngBoard().map((e) => e.diff), bossNormalHp, bossNgHp };
+
+  // 10) 存档净化器与实际数据结构一致
+  const sp = JSON.parse(d.sanitize('super-mario-classic-settings', JSON.stringify({ keys: { jump: ['KeyA', 'Escape'], left: ['Escape'] }, muted: true })) || 'null');
+  ok(sp && sp.muted === true && sp.keys && sp.keys.jump && sp.keys.jump.length === 1 && sp.keys.jump[0] === 'KeyA' && !sp.keys.left, '净化：键位数组剔除固定 Esc，静音保留');
+  const spg = JSON.parse(d.sanitize('super-mario-classic-progress', JSON.stringify({ unlocked: 99, cleared: ['1-1', 'bogus', '2-3'] })) || 'null');
+  ok(spg && spg.unlocked === 31 && spg.cleared.join(',') === '1-1,2-3', '净化：进度白名单世界名');
+  const sach = JSON.parse(d.sanitize('super-mario-classic-achv', JSON.stringify({ unlocked: ['w1', 'bogus'], stomps: 'x' })) || 'null');
+  ok(sach && sach.unlocked.join(',') === 'w1' && sach.stomps === 0, '净化：成就对象结构');
+  const stop = JSON.parse(d.sanitize('super-mario-classic-top', JSON.stringify([{ score: 100, diff: 'weird' }, { score: 200, diff: 'hard' }])) || 'null');
+  ok(stop && stop[0].diff === 'normal' && stop[1].diff === 'hard', '净化：排行榜难度字段');
+  const srun7 = JSON.parse(d.sanitize('super-mario-classic-run', JSON.stringify({ levelIndex: 7, power: 'fire', atkLv: 99, bossRush: true, bossRushFrames: 50, runDifficulty: 'zzz' })) || 'null');
+  ok(srun7 && srun7.levelIndex === 7 && srun7.atkLv === 9 && srun7.bossRush === true && srun7.bossRushFrames === 50 && srun7.runDifficulty === 'normal', '净化：当前局（Boss Rush）');
+  const srun5 = JSON.parse(d.sanitize('super-mario-classic-run', JSON.stringify({ levelIndex: 5, ngPlus: true, runDifficulty: 'hard' })) || 'null');
+  ok(srun5 && srun5.ngPlus === true && srun5.bossRush === false && srun5.runDifficulty === 'hard', '净化：当前局（NG+）');
+  data.sanitize = { progress: spg, run7: srun7 };
+
+  // 11) 失焦自动暂停、Esc 恢复
+  try { localStorage.removeItem('super-mario-classic-run'); } catch (e) {}
+  d.setSettings({ difficulty: 'normal' }); d.showTitle(); d.start();
+  window.dispatchEvent(new Event('blur'));
+  const blurred = d.state();
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true }));
+  const resumed = d.state();
+  ok(blurred.paused === true && blurred.overlay === 'pause', '窗口失焦自动暂停');
+  ok(!resumed.paused && !resumed.overlay, 'Esc 恢复（固定键，不可改）');
+  data.blur = { paused: blurred.paused, resumed: !resumed.paused };
+
+  // 12) 手柄：菜单焦点导航、A 确认、Start 暂停、B 返回、A/B 互换
+  const pad = { connected: true, id: 'mock-pad', buttons: Array.from({ length: 17 }, () => ({ pressed: false })), axes: [0, 0] };
+  let padOk = false;
+  try { Object.defineProperty(navigator, 'getGamepads', { value: () => [pad], configurable: true }); padOk = true; } catch (e) {}
+  if (padOk) {
+    localStorage.removeItem('super-mario-classic-run');
+    d.showTitle(); d.pollPad();
+    const press = (i, v) => { pad.buttons[i].pressed = v; d.pollPad(); };
+    press(13, true); press(13, false);
+    const f1 = document.querySelector('#overlay .focus');
+    ok(!!f1, '手柄方向键在标题页建立焦点');
+    press(0, true); press(0, false);
+    const started = d.state();
+    ok(started.mode === 'play' && !started.overlay, '手柄 A 确认开始游戏');
+    press(9, true); press(9, false);
+    const pausedByStart = d.state();
+    press(1, true); press(1, false);
+    const resumedByB = d.state();
+    ok(pausedByStart.paused && !resumedByB.paused && !resumedByB.overlay, '手柄 Start 暂停 / B 返回');
+    d.setLevel(0); d.god(true); d.tick(10, false);
+    d.setSettings({ gpSwap: true });
+    const y0 = d.state().y;
+    press(1, true); d.tick(4, false); press(1, false); d.tick(4, false);
+    const ySwap = d.state().y;
+    d.tick(60, false);
+    d.setSettings({ gpSwap: false });
+    const y1 = d.state().y;
+    press(0, true); d.tick(4, false); press(0, false); d.tick(4, false);
+    const yDef = d.state().y;
+    d.tick(60, false); d.god(false);
+    ok(ySwap < y0 - 5 && yDef < y1 - 5, `手柄 A/B 互换（B跳 ${y0.toFixed(0)}→${ySwap.toFixed(0)} / A跳 ${y1.toFixed(0)}→${yDef.toFixed(0)}）`);
+    data.gamepad = { focus: f1 ? f1.textContent.trim().slice(0, 24) : null, started: started.mode };
+  } else data.gamepad = { skipped: true };
+
+  d.showTitle();
+  return { ok: fails.length === 0, fails, data };
+}
+
+let launch = null;
+let cdp = null;
+const failures = [];
+try {
+  launch = await launchChrome();
+  cdp = await connectCdp(launch.target.webSocketDebuggerUrl);
+  await cdp.send('Runtime.enable');
+  await cdp.send('Page.enable');
+  await cdp.send('Log.enable');
+  await cdp.send('Page.navigate', { url: htmlUrl });
+  let ready = false;
+  for (let i = 0; i < 120; i++) {
+    await sleep(100);
+    try {
+      const r = await cdp.send('Runtime.evaluate', { expression: '!!(window.__MARIO__ && window.__MARIO__.debug)', returnByValue: true });
+      if (r && r.result && r.result.value === true) { ready = true; break; }
+    } catch {}
+  }
+  if (!ready) throw new Error('页面加载后未找到 window.__MARIO__.debug');
+  const res = await cdp.send('Runtime.evaluate', {
+    expression: '(' + pageSuite.toString() + ')()',
+    awaitPromise: true, returnByValue: true,
+  });
+  if (res.exceptionDetails) {
+    const d = res.exceptionDetails;
+    throw new Error('页面测试脚本异常：' + ((d.exception && (d.exception.description || d.exception.value)) || d.text));
+  }
+  const report = res.result.value;
+  if (!report || typeof report !== 'object') throw new Error('冒烟测试未返回结果');
+  await sleep(120);
+  if (report.fails && report.fails.length) failures.push(...report.fails);
+  if (cdp.pageErrors.length) failures.push('页面未捕获异常：' + cdp.pageErrors.join(' | '));
+  if (cdp.consoleErrors.length) failures.push('console.error：' + cdp.consoleErrors.join(' | '));
+  console.log('SMOKE RESULT: ' + JSON.stringify({ checksOk: report.ok, data: report.data }));
+  if (failures.length) {
+    console.error('SMOKE FAILED');
+    for (const f of failures) console.error(' - ' + f);
+    process.exitCode = 1;
+  } else {
+    console.log('SMOKE PASS · 12 组运行时检查 · 0 page errors · 0 console errors');
+  }
+} catch (err) {
+  console.error('SMOKE ERROR: ' + (err && err.stack || err));
+  process.exitCode = 1;
+} finally {
+  try { if (cdp) { await cdp.send('Browser.close').catch(() => {}); cdp.ws.close(); } } catch {}
+  if (launch) {
+    try { launch.proc.kill(); } catch {}
+    await sleep(250);
+    for (let i = 0; i < 6; i++) {
+      try { rmSync(launch.profile, { recursive: true, force: true }); break; } catch { await sleep(200); }
+    }
+  }
+}
