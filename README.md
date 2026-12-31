@@ -264,7 +264,7 @@
   11. **P2 Boss 单练记录口径与精度**：单练最佳改为 `世界|难度` 键（兼容旧键迁移），面板 / 档案按三难度分列，计时统一 `fmtRta`（1ms 精度，如 `00:00.01`），阵亡重试不重置计时，存档净化同步支持新键
 
 - [x] **第八轮 8 项专家复审修复**：
-  1. **P0 Boss Rush / 单练污染主线最高分**：`saveBest()` 增加 `bossPractice || bossRush` 模式守卫，连战与单练结算 / 阵亡都不再改写 `super-mario-classic-best`（并去掉一处冗余调用），主线最高分只由普通 / NG+ 流程写入
+  1. **P0 Boss Rush / 单练污染主线最高分**：`saveBest()` 增加 `bossPractice || bossRush` 模式守卫，连战与单练的结算 / 阵亡等所有调用点都不再改写 `super-mario-classic-best`，主线最高分只由普通 / NG+ 流程写入
   2. **P0 Boss Rush 阵亡计入主线累计阵亡**：阵亡计数的 `!bossPractice` 补全为 `!bossPractice && !bossRush`，连战失败不再增加档案 `profile.deaths`
   3. **P0 成就隔离漏洞**：`unlockAchv()` 增加居中模式门禁——单练拦截全部成就，Boss Rush 仅放行「连战之王」，`damageBowser` / `grantSkillCharge` / `applyPower` 等路径无法再在竞技场模式泄漏「屠龙勇士」「烈焰风暴」「登峰造极」等成就；调试 `grantAchv(id)` 改为直接写入，不受该门禁影响
   4. **P1 竞技场模式仍发整关剩余时间奖励**：城堡终点门（`stepPlayer` 城堡门分支）与旗杆走完分支（`stepAfterFlag`）的 `timeBonus` 统一加模式守卫，单练 / Boss Rush 固定 `+0`，不再凭跳关白拿两万余分
