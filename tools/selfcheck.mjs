@@ -37,7 +37,7 @@ for (const name of fnNames) seen.set(name, (seen.get(name) || 0) + 1);
 const dup = [...seen.entries()].filter(([, n]) => n > 1).map(([k, n]) => `${k}×${n}`);
 ok(dup.length === 0, '存在重复顶层函数声明：' + dup.join(', '));
 
-// 关键机制/内容回归标记（对应专家审查的 11 项改动）
+// 关键机制/内容回归标记（对应专家审查的 11 项深度改造 + 15 项复审修复）
 const markers = [
   ['32 关独立 Remix 地形', ['function remixLevel', 'layoutHash', 'SECRET_EXIT_LEVELS']],
   ['8 套 Boss AI 与预警', ['BOSS_TAGS', 'function bossTelegraph', 'function executeBossAttack', 'rainCd', 'slamPending']],
@@ -51,6 +51,11 @@ const markers = [
   ['1-1 教学 / 触屏横屏 / 改键 / 按键大小', ['function updateTutorial', 'DEFAULT_KEYS', 'rebindAction', '--tsize', 'set-touchSize', 'touchSize', 'pointer: coarse']],
   ['存档校验与导出', ['super-mario-classic-top', 'function saveChecksum', 'function sanitizeSaveEntry', 'version: 2', 'checksum']],
   ['Boss Rush 最佳与成就定义', ['super-mario-classic-bossrush', 'bossrush', 'ngplus', 'ACHV_DEFS']],
+  ['15 项复审修复：下蹲/水管密室/手柄/改键', ['p.ducking', 'inBonusRoom', 'function tryEnterPipe', 'function exitBonusRoom', 'data-key="down"', 'gpSwap', 'rebindAction', 'DEFAULT_KEYS']],
+  ['15 项复审修复：Boss Rush 全程计时/失败保留模式/难度锁定', ['bossRushFrames', 'runDifficulty', 'runLocked', 'retry-mode', 'function returnToTitle']],
+  ['15 项复审修复：每世界机关/追赶/动态克制', ['function applyLevelSignature', 'applyLevelSignature(lv', '跨形态追赶', 'function elemInfo', 'ngPlus ? 1 : 0']],
+  ['15 项复审修复：当前局恢复/分难度与 NG+ 排行榜/净化', ['super-mario-classic-run', 'super-mario-classic-top-ng', 'function captureRun', 'function saveRun', 'function restoreSavedRun', 'function ngLeaderboardHtml', 'runDifficulty']],
+  ['15 项复审修复：失焦暂停/静音持久化/触屏布局', ['visibilitychange', 'autoPauseOnBlur', 'settings.muted', 'touch-ui', 'const side = touchVisible', 'touchSwap']],
 ];
 for (const [label, list] of markers) {
   for (const m of list) ok(html.includes(m), `缺少标记（${label}）：${m}`);
